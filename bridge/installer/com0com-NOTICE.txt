@@ -1,7 +1,7 @@
 Virtual COM ports: com0com
 ==========================
 
-The TZ Glasses Bridge installer can install com0com 2.2.2.0 (signed x64 build), the
+The NavGlasses Bridge installer can install com0com 2.2.2.0 (signed x64 build), the
 null-modem emulator by Vyacheslav Frolov, unmodified. It makes pairs of virtual COM ports
 so TimeZero and the bridge can pass NMEA to each other on the same PC.
 

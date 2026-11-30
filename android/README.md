@@ -1,4 +1,4 @@
-# TZ Glasses for Android
+# NavGlasses for Android
 
 The same app as `ios/`, in Kotlin with Jetpack Compose, built on Meta's Wearables Device Access Toolkit for Android 1.1.0. It follows Meta's DisplayAccess and BirdSpotter samples.
 
@@ -54,8 +54,8 @@ Everything in `core/` is plain Kotlin with no Android imports, so it runs in uni
 Without Gradle, the core can be checked with just the Kotlin compiler:
 
 ```
-kotlinc app/src/main/java/com/tzglasses/hud/core/*.kt app/src/test/java/com/tzglasses/hud/core/CoreChecks.kt -include-runtime -d checks.jar
-java -cp checks.jar com.tzglasses.hud.core.CoreChecksKt
+kotlinc app/src/main/java/com/hinesmarine/navglasses/core/*.kt app/src/test/java/com/hinesmarine/navglasses/core/CoreChecks.kt -include-runtime -d checks.jar
+java -cp checks.jar com.hinesmarine.navglasses.core.CoreChecksKt
 ```
 
 ## Status

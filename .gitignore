@@ -4,13 +4,13 @@ xcuserdata/
 DerivedData/
 build/
 .swiftpm/
-ios/TZGlasses.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/
+ios/NavGlasses.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/
 # Python
 __pycache__/
 *.pyc
 # Bridge packaging
 dist/
-bridge/installer/tz-bridge-service.exe
+bridge/installer/navglasses-bridge-service.exe
 *.spec.bak
 bridge/installer/com0com-setup.exe
 ios/Config/MetaSecrets.xcconfig

@@ -20,6 +20,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "TZGlasses"
+rootProject.name = "NavGlasses"
 
 include(":app")

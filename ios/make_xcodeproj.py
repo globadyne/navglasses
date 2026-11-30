@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """
-Generates TZGlasses.xcodeproj/project.pbxproj, following the structure of
+Generates NavGlasses.xcodeproj/project.pbxproj, following the structure of
 Meta's DisplayAccess sample (SDK 1.1.0). Re-run after adding or removing
 Swift files:  python3 make_xcodeproj.py
 """
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-APP = "TZGlasses"
+APP = "NavGlasses"
 SRC = HERE / APP
-BUNDLE_ID = "com.hinesmarine.tzglasses"   # must be unique to your Apple team
+BUNDLE_ID = "com.hinesmarine.navglasses"   # must be unique to your Apple team
 DEVELOPMENT_TEAM = "YP59H7P335"   # Kelton Nickerson (Personal Team); set to your own team ID
 SDK_VERSION = "1.1.0"
 PRODUCTS = ["MWDATCore", "MWDATDisplay", "MWDATMotion", "MWDATInputs", "MWDATMockDevice"]
@@ -173,7 +173,7 @@ out = HERE / f"{APP}.xcodeproj" / "project.pbxproj"
 out.parent.mkdir(exist_ok=True)
 out.write_text("".join(L))
 
-# Shared scheme so `xcodebuild -scheme TZGlasses` works straight away.
+# Shared scheme so `xcodebuild -scheme NavGlasses` works straight away.
 scheme_dir = HERE / f"{APP}.xcodeproj" / "xcshareddata" / "xcschemes"
 scheme_dir.mkdir(parents=True, exist_ok=True)
 ref = f'''<BuildableReference BuildableIdentifier = "primary" BlueprintIdentifier = "{target}" BuildableName = "{APP}.app" BlueprintName = "{APP}" ReferencedContainer = "container:{APP}.xcodeproj"></BuildableReference>'''

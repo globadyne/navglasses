@@ -3,8 +3,8 @@
 NMEA simulator: pretends to be TimeZero so you can test the bridge
 without the boat. Outputs own ship, active route and AIS targets.
 
-  python nmea_sim.py --udp 127.0.0.1:10110      (pair with: tz_bridge.py --udp 10110)
-  python nmea_sim.py --serial COM11 --baud 38400 (pair with a virtual COM pair: tz_bridge.py --serial COM10)
+  python nmea_sim.py --udp 127.0.0.1:10110      (pair with: navglasses_bridge.py --udp 10110)
+  python nmea_sim.py --serial COM11 --baud 38400 (pair with a virtual COM pair: navglasses_bridge.py --serial COM10)
   python nmea_sim.py --stdout > sample.nmea      (record a test log)
 """
 import argparse
@@ -156,7 +156,7 @@ class Sim:
 
 
 def main():
-    p = argparse.ArgumentParser(description="NMEA/AIS simulator for testing tz_bridge")
+    p = argparse.ArgumentParser(description="NMEA/AIS simulator for testing navglasses_bridge")
     p.add_argument("--udp", help="send to host:port, e.g. 127.0.0.1:10110")
     p.add_argument("--serial", help="write to a COM port, e.g. COM11")
     p.add_argument("--baud", type=int, default=38400)

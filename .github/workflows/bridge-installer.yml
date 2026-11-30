@@ -39,12 +39,12 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r bridge/requirements.txt pyinstaller
 
-      - name: Build tz-bridge.exe
-        run: pyinstaller --noconfirm bridge/installer/tz-bridge.spec
+      - name: Build navglasses-bridge.exe
+        run: pyinstaller --noconfirm bridge/installer/navglasses-bridge.spec
 
       - name: Test the .exe (replay sample NMEA)
         run: |
-          $p = Start-Process dist\tz-bridge\tz-bridge.exe -ArgumentList "--replay bridge\installer\smoke.nmea --rate 200 --port 8090" -PassThru -NoNewWindow
+          $p = Start-Process dist\navglasses-bridge\navglasses-bridge.exe -ArgumentList "--replay bridge\installer\smoke.nmea --rate 200 --port 8090" -PassThru -NoNewWindow
           Start-Sleep 6
           $s = Invoke-RestMethod http://127.0.0.1:8090/state.json
           Stop-Process $p
@@ -52,7 +52,7 @@ jobs:
           if ($s.stats.lines -lt 100 -or $s.targets.Count -lt 1 -or -not $s.own.sog) { throw "The packaged bridge didn't decode the sample" }
 
       - name: Get WinSW (service wrapper)
-        run: Invoke-WebRequest https://github.com/winsw/winsw/releases/download/v2.12.0/WinSW-x64.exe -OutFile bridge\installer\tz-bridge-service.exe
+        run: Invoke-WebRequest https://github.com/winsw/winsw/releases/download/v2.12.0/WinSW-x64.exe -OutFile bridge\installer\navglasses-bridge-service.exe
 
       # com0com (virtual COM port pairs, GPL, by Vyacheslav Frolov), bundled unmodified as an optional
       # installer task. If SourceForge refuses the download, the installer is built without it.
@@ -81,20 +81,20 @@ jobs:
         run: |
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress; $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" }
-          & $iscc "/DAppVersion=$env:VERSION" bridge\installer\TZGlassesBridge.iss
+          & $iscc "/DAppVersion=$env:VERSION" bridge\installer\NavGlassesBridge.iss
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed" }
           Get-ChildItem dist\*.exe
 
       - name: Test the installer (install, check the service, uninstall)
         run: |
-          $setup = Get-ChildItem dist\TZ-Glasses-Bridge-Setup-*.exe | Select-Object -First 1
+          $setup = Get-ChildItem dist\NavGlasses-Bridge-Setup-*.exe | Select-Object -First 1
           # Virtual COM ports are tested in their own step below (a driver install can ask for approval).
           Start-Process $setup.FullName -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /MERGETASKS=!vcom" -Wait
           Start-Sleep 8
-          $svc = Get-Service TZGlassesBridge
+          $svc = Get-Service NavGlassesBridge
           Write-Host "Service: $($svc.Status) $($svc.StartType)"
-          if ($svc.Status -ne "Running") { Get-Content "$env:ProgramData\TZ Glasses Bridge\logs\*" -ErrorAction SilentlyContinue; throw "Service isn't running" }
-          if (-not (Invoke-WebRequest http://127.0.0.1:8080/settings).Content.Contains("TZ Bridge Settings")) { throw "No settings page" }
+          if ($svc.Status -ne "Running") { Get-Content "$env:ProgramData\NavGlasses Bridge\logs\*" -ErrorAction SilentlyContinue; throw "Service isn't running" }
+          if (-not (Invoke-WebRequest http://127.0.0.1:8080/settings).Content.Contains("NavGlasses Bridge Settings")) { throw "No settings page" }
           $c = Invoke-RestMethod http://127.0.0.1:8080/api/config
           if (-not $c.editable) { throw "Settings should be editable from this PC" }
           $body = @{ inputs = @(@{ type = "udp"; port = 10150 }); web_port = 8080 } | ConvertTo-Json -Depth 4
@@ -106,10 +106,10 @@ jobs:
           $s = Invoke-RestMethod http://127.0.0.1:8080/state.json
           Write-Host "Heading after saving settings: $($s.own.hdg)"
           if ($s.own.hdg -ne 158) { throw "The service didn't pick up the new settings" }
-          Get-NetFirewallRule -DisplayName "TZ Glasses Bridge" | Select-Object DisplayName, Enabled, Profile | Format-Table
-          Start-Process "${env:ProgramFiles}\TZ Glasses Bridge\unins000.exe" -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES" -Wait
+          Get-NetFirewallRule -DisplayName "NavGlasses Bridge" | Select-Object DisplayName, Enabled, Profile | Format-Table
+          Start-Process "${env:ProgramFiles}\NavGlasses Bridge\unins000.exe" -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES" -Wait
           Start-Sleep 3
-          if (Get-Service TZGlassesBridge -ErrorAction SilentlyContinue) { throw "Uninstall left the service behind" }
+          if (Get-Service NavGlassesBridge -ErrorAction SilentlyContinue) { throw "Uninstall left the service behind" }
           Write-Host "Install, settings and uninstall all worked"
 
       # Installs the bundled com0com and makes a pair through the bridge's own Settings API, as the
@@ -128,7 +128,7 @@ jobs:
           Write-Host "setupc: $setupc"
           New-Item -ItemType Directory "$env:RUNNER_TEMP\vc" -Force | Out-Null
           '{"inputs": [], "web_port": 8092}' | Out-File -Encoding ascii "$env:RUNNER_TEMP\vc\config.json"
-          $p = Start-Process dist\tz-bridge\tz-bridge.exe -ArgumentList "--config `"$env:RUNNER_TEMP\vc\config.json`"" -PassThru -NoNewWindow
+          $p = Start-Process dist\navglasses-bridge\navglasses-bridge.exe -ArgumentList "--config `"$env:RUNNER_TEMP\vc\config.json`"" -PassThru -NoNewWindow
           Start-Sleep 6
           $v = Invoke-RestMethod http://127.0.0.1:8092/api/vcom
           Write-Host "Before: installed $($v.installed), pairs $($v.pairs | ConvertTo-Json -Compress)"
@@ -147,11 +147,11 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: TZ-Glasses-Bridge-Setup-${{ env.VERSION }}
-          path: dist/TZ-Glasses-Bridge-Setup-*.exe
+          name: NavGlasses-Bridge-Setup-${{ env.VERSION }}
+          path: dist/NavGlasses-Bridge-Setup-*.exe
 
       - name: Publish a release (tags only)
         if: startsWith(github.ref, 'refs/tags/bridge-v')
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "${{ github.ref_name }}" (Get-ChildItem dist\TZ-Glasses-Bridge-Setup-*.exe).FullName --title "TZ Glasses Bridge $env:VERSION" --notes "Windows installer for the TZ Glasses Bridge."
+        run: gh release create "${{ github.ref_name }}" (Get-ChildItem dist\NavGlasses-Bridge-Setup-*.exe).FullName --title "NavGlasses Bridge $env:VERSION" --notes "Windows installer for the NavGlasses Bridge."

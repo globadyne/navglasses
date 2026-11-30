@@ -1,16 +1,16 @@
-# TZ Glasses
+# NavGlasses
 
 TimeZero navigation and AIS shown on Meta Ray-Ban Display glasses as labels that stay on the real ships, buoys, marks and waypoints as you turn your head. No camera is involved: positions come from TimeZero, and head direction comes from the glasses' motion sensors.
 
 ```
-TimeZero (nav PC) ──NMEA (virtual COM) + database──> TZ Glasses Bridge ──WiFi──> phone app ──Bluetooth──> Ray-Ban Display
+TimeZero (nav PC) ──NMEA (virtual COM) + database──> NavGlasses Bridge ──WiFi──> phone app ──Bluetooth──> Ray-Ban Display
                                                                               ▲
                                                          glasses motion sensors (head direction)
 ```
 
 | Folder | What it is | Runs on |
 |---|---|---|
-| `bridge/` | TZ Glasses Bridge: reads TimeZero's NMEA output and marks database, serves live data to the phone. Windows installer, runs as a service | Windows nav PC |
+| `bridge/` | NavGlasses Bridge: reads TimeZero's NMEA output and marks database, serves live data to the phone. Windows installer, runs as a service | Windows nav PC |
 | `ios/` | iPhone app: head tracking, lens rendering, Meta glasses SDK | iPhone (built on a Mac) |
 | `android/` | Android app: the same app in Kotlin | Android phone (built on Windows or Mac) |
 | `hud-demo.html` | Browser demo of the lens view | Any browser |
@@ -19,11 +19,11 @@ TimeZero (nav PC) ──NMEA (virtual COM) + database──> TZ Glasses Bridge �
 
 Install it with the Windows installer; no Python needed. Details, options and running from source are in [`bridge/README.md`](bridge/README.md).
 
-1. **Download** `TZ-Glasses-Bridge-Setup-x.y.z.exe` from this repo's **Releases**, or from the latest **Bridge installer** run under **Actions** (Artifacts, at the bottom of the run; needs a GitHub login).
+1. **Download** `NavGlasses-Bridge-Setup-x.y.z.exe` from this repo's **Releases**, or from the latest **Bridge installer** run under **Actions** (Artifacts, at the bottom of the run; needs a GitHub login).
 2. **Run it** on the nav PC. Leave **Virtual COM ports** ticked: it installs com0com, which links TimeZero and the bridge on the same PC. Windows SmartScreen may say "Windows protected your PC" because the installer isn't code-signed yet: choose **More info → Run anyway**. The bridge installs as a Windows service that starts with Windows.
-3. **Settings** opens at the end (later: Start menu → **TZ Glasses Bridge Settings**). Under **Links to TimeZero on this PC**, press **Bring TimeZero's output to the bridge**. It makes a virtual COM pair and tells you what to set in TimeZero's Connection Wizard: an NMEA 0183 output on one port at 38400 baud, with the sentences to tick. Press **Save**.
+3. **Settings** opens at the end (later: Start menu → **NavGlasses Bridge Settings**). Under **Links to TimeZero on this PC**, press **Bring TimeZero's output to the bridge**. It makes a virtual COM pair and tells you what to set in TimeZero's Connection Wizard: an NMEA 0183 output on one port at 38400 baud, with the sentences to tick. Press **Save**.
 4. **AIS receiver on its own COM port?** Add it as a COM input (38400 baud for most AIS) and set **Pass on to → New virtual pair for TimeZero…**. The bridge then shares the receiver with TimeZero, so no splitter program (hub4com, VSPE) is needed. Turn off TimeZero's own input from that port and read the port the page names instead.
-5. **Status** (Start menu → **TZ Glasses Bridge**, or http://localhost:8080) shows live data from each input, and at the top, the address to type into the phone app.
+5. **Status** (Start menu → **NavGlasses Bridge**, or http://localhost:8080) shows live data from each input, and at the top, the address to type into the phone app.
 
 TimeZero's marks, routes and tracks are read from its database automatically (read-only).
 
@@ -31,8 +31,8 @@ TimeZero's marks, routes and tracks are read from its database automatically (re
 
 **You need:** Xcode 26.4 or newer, an iPhone on iOS 17.2+, your Apple ID added in Xcode (a free account works, but apps installed with it expire after 7 days), and the Meta AI app on the iPhone.
 
-1. Open `ios/TZGlasses.xcodeproj`. Xcode fetches Meta's SDK (version 1.1.0) on its own the first time.
-2. Select the **TZGlasses** target → **Signing & Capabilities** → pick your **Team**. If Xcode says the bundle identifier is taken, change `com.hinesmarine.tzglasses` (in `ios/make_xcodeproj.py`) to something unique, such as `com.yourname.tzglasses`.
+1. Open `ios/NavGlasses.xcodeproj`. Xcode fetches Meta's SDK (version 1.1.0) on its own the first time.
+2. Select the **NavGlasses** target → **Signing & Capabilities** → pick your **Team**. If Xcode says the bundle identifier is taken, change `com.hinesmarine.navglasses` (in `ios/make_xcodeproj.py`) to something unique, such as `com.yourname.navglasses`.
 3. Plug in the iPhone, choose it as the run destination, and press **Run**.
 
 **Try it with no glasses and no boat first.** The app starts with demo data (Halifax Harbour). In Settings, turn on **Simulated glasses**, then on the main screen choose **Phone** as the head direction source. Hold the phone up and turn around: the lens view shows labels moving across, and the cargo ship turns into a collision alarm within about a minute.
@@ -44,7 +44,7 @@ See `android/README.md`. In short: open the `android/` folder in Android Studio,
 ## 3. Connect the real glasses
 
 1. In the **Meta AI** app: Settings → your glasses → turn on **Developer Mode**. The glasses need firmware v125 or later and Meta AI v272 or later for display access.
-2. In TZ Glasses (iPhone or Android), tap **Register with Meta AI** and approve in Meta AI.
+2. In NavGlasses (iPhone or Android), tap **Register with Meta AI** and approve in Meta AI.
 3. Tap **Connect glasses**, then choose **Glasses** as the head direction source.
 4. Look at the bow and tap (pinch with the Neural Band) to re-centre.
 
@@ -84,6 +84,6 @@ Checks the head-tracking maths (mirrored from `HeadMath.swift`) against simulate
 
 Copyright (c) 2026 Hines Marine Services.
 
-TZ Glasses is licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE.md). You may use, copy and change it for any **noncommercial** purpose: personal use, study, hobby projects, and use by charities, schools and public bodies. **Commercial use**, including use on a working or charter vessel, selling it, or building it into a product or service, needs a separate commercial licence from Hines Marine Services.
+NavGlasses is licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE.md). You may use, copy and change it for any **noncommercial** purpose: personal use, study, hobby projects, and use by charities, schools and public bodies. **Commercial use**, including use on a working or charter vessel, selling it, or building it into a product or service, needs a separate commercial licence from Hines Marine Services.
 
 Third-party parts keep their own licences: Meta's Wearables Device Access Toolkit (fetched by Swift Package Manager and Gradle, under Meta's terms), com0com (GPL v2, bundled in the bridge installer as a separate program; see `bridge/installer/com0com-NOTICE.txt`), and the bridge's Python packages (aiohttp, pyserial, pyais and their dependencies, under their own open-source licences).

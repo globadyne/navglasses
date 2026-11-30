@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Line-by-line Python mirror of TZGlasses/HeadMath.swift, tested against simulated
+Line-by-line Python mirror of NavGlasses/HeadMath.swift, tested against simulated
 head movements where the right answer is known. Keep the two in step.
 
     python3 tests/test_head_math.py

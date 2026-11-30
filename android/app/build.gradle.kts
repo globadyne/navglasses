@@ -17,11 +17,11 @@ val localProperties = Properties().apply {
 }
 
 android {
-  namespace = "com.tzglasses.hud"
+  namespace = "com.hinesmarine.navglasses"
   compileSdk = 36
 
   defaultConfig {
-    applicationId = "com.hinesmarine.tzglasses"
+    applicationId = "com.hinesmarine.navglasses"
     minSdk = 31
     targetSdk = 36
     versionCode = 1

@@ -1,9 +1,9 @@
-# TZ Bridge
+# NavGlasses Bridge
 
 Takes TimeZero's NMEA output from a virtual COM port, decodes it, and serves it over the boat's WiFi for the Ray-Ban Display glasses app.
 
 ```
-TimeZero ──NMEA──> virtual COM pair ──> tz_bridge.py ──WiFi──> phone app ──Bluetooth──> glasses
+TimeZero ──NMEA──> virtual COM pair ──> navglasses_bridge.py ──WiFi──> phone app ──Bluetooth──> glasses
 ```
 
 What the bridge decodes:
@@ -29,21 +29,21 @@ For every AIS target, it works out range, true bearing, bearing relative to your
 
 ### With the installer (recommended)
 
-1. Download **TZ-Glasses-Bridge-Setup-x.y.z.exe**: from the repo's **Releases**, or from the latest
+1. Download **NavGlasses-Bridge-Setup-x.y.z.exe**: from the repo's **Releases**, or from the latest
    "Bridge installer" run under **Actions** (Artifacts, at the bottom of the run).
-2. Run it. It installs the bridge as a Windows service named **TZ Glasses Bridge** that starts with
+2. Run it. It installs the bridge as a Windows service named **NavGlasses Bridge** that starts with
    Windows and restarts itself if it ever stops, and lets phones reach it through the firewall.
    Nothing else is needed: Python and everything the bridge uses are inside.
    Leave **Virtual COM ports** ticked to install com0com (see "Connect TimeZero" below).
-3. The Settings page opens at the end (later: Start menu → **TZ Glasses Bridge Settings**, or
+3. The Settings page opens at the end (later: Start menu → **NavGlasses Bridge Settings**, or
    http://localhost:8080/settings). Add where the NMEA comes from and press **Save**. With TimeZero on
    the same PC, **Bring TimeZero's output to the bridge** sets up a virtual COM pair for you. TimeZero's
    database is found automatically.
-4. The status page (Start menu → **TZ Glasses Bridge**) shows each input's live data and, at the top,
+4. The status page (Start menu → **NavGlasses Bridge**) shows each input's live data and, at the top,
    the address to type into the phone app.
 
-Settings are kept in `C:\ProgramData\TZ Glasses Bridge\config.json` and survive upgrades: run a newer
-installer over the old one. The service log is in `C:\ProgramData\TZ Glasses Bridge\logs`. Settings can
+Settings are kept in `C:\ProgramData\NavGlasses Bridge\config.json` and survive upgrades: run a newer
+installer over the old one. The service log is in `C:\ProgramData\NavGlasses Bridge\logs`. Settings can
 only be changed from the nav PC itself; phones on the WiFi can view the status page but not change it.
 
 The installer isn't code-signed yet, so Windows SmartScreen says "Windows protected your PC": choose
@@ -66,15 +66,15 @@ both want port 8080.
 `.github/workflows/bridge-installer.yml` builds it on GitHub's Windows machines on every change to
 `bridge/`, then tests it: replays sample NMEA through the packaged .exe, installs it as a service,
 saves settings through the API, checks live data arrives, and uninstalls. Push a tag like
-`bridge-v0.2.0` to publish a release. Pieces: PyInstaller (`installer/tz-bridge.spec`), WinSW as the
-service wrapper (`installer/tz-bridge-service.xml`), Inno Setup (`installer/TZGlassesBridge.iss`).
+`bridge-v0.2.0` to publish a release. Pieces: PyInstaller (`installer/navglasses-bridge.spec`), WinSW as the
+service wrapper (`installer/navglasses-bridge-service.xml`), Inno Setup (`installer/NavGlassesBridge.iss`).
 
 ## 2. Test it without the boat
 
 Open two Command Prompts in this folder.
 
 ```
-python tz_bridge.py --udp 10110
+python navglasses_bridge.py --udp 10110
 python nmea_sim.py --udp 127.0.0.1:10110
 ```
 
@@ -89,11 +89,11 @@ Open http://localhost:8080 in a browser. You should see heading, speed, depth, a
 **Virtual COM port, by hand:**
 1. Install **com0com** (the signed 64-bit build) and, in its Setup, rename the pair to e.g. **COM10** and **COM11**.
 2. In TimeZero's Connection Wizard, add a **serial output** on **COM10** (4800 baud; 38400 if there are many targets) and tick the sentences below.
-3. Run the bridge on the other end: `python tz_bridge.py --serial COM11:4800`. The speed must match TimeZero's (or use `COM11:auto`).
+3. Run the bridge on the other end: `python navglasses_bridge.py --serial COM11:4800`. The speed must match TimeZero's (or use `COM11:auto`).
 
-**TCP:** add a TCP NMEA output in TimeZero (TimeZero as server, e.g. port 10120) and run `python tz_bridge.py --tcp 127.0.0.1:10120`. The bridge reconnects by itself when TimeZero restarts.
+**TCP:** add a TCP NMEA output in TimeZero (TimeZero as server, e.g. port 10120) and run `python navglasses_bridge.py --tcp 127.0.0.1:10120`. The bridge reconnects by itself when TimeZero restarts.
 
-**UDP** works when the bridge runs on a *different* PC: set TimeZero's UDP output to that PC's address, port 10110, and run `python tz_bridge.py --udp 10110` there.
+**UDP** works when the bridge runs on a *different* PC: set TimeZero's UDP output to that PC's address, port 10110, and run `python navglasses_bridge.py --udp 10110` there.
 
 **In TimeZero's Connection Wizard:**
 Tick these output sentences on whichever connection you use:
@@ -118,7 +118,7 @@ Tick these output sentences on whichever connection you use:
 
 **Start the bridge:**
 ```
-python tz_bridge.py --udp 10110 --gpx "C:\Users\you\Documents\TZ Export"
+python navglasses_bridge.py --udp 10110 --gpx "C:\Users\you\Documents\TZ Export"
 ```
 
 Check http://localhost:8080. The "Data feed" panel lists which sentence types are arriving, which is the quickest way to see what TimeZero is actually sending. TimeZero only sends targets and route data once it has a position, so connect the GPS (or run TimeZero's simulation mode) to see them.
@@ -141,7 +141,7 @@ Live stream:  ws://192.168.1.20:8080/ws
 **Easiest: read them straight from TimeZero.** TimeZero keeps marks and routes in `C:\ProgramData\TimeZero\DATA\UserObjects.tzdb`. The bridge can read that file directly, read-only, and picks up changes within 5 seconds of you adding, moving or deleting a mark:
 
 ```
-python tz_bridge.py --udp 10110 --tzdb "C:\ProgramData\TimeZero\DATA\UserObjects.tzdb"
+python navglasses_bridge.py --udp 10110 --tzdb "C:\ProgramData\TimeZero\DATA\UserObjects.tzdb"
 ```
 
 The bridge never writes to this file. It also reads which route is active and which waypoint is next. If a TimeZero update changes the file's layout, the bridge logs an error and keeps running; use the GPX export below instead until the bridge is updated.
@@ -156,7 +156,7 @@ Marks you leave unnamed in TimeZero show as unnamed in the glasses, so give the 
    - **Lists → Mark List** (or Route List), select rows, then **Action → Export Selected → GPX**.
 3. Start the bridge with the folder:
    ```
-   python tz_bridge.py --serial COM10 --baud 38400 --gpx "C:\Users\you\Documents\TZ Export"
+   python navglasses_bridge.py --serial COM10 --baud 38400 --gpx "C:\Users\you\Documents\TZ Export"
    ```
 
 The bridge checks the folder every 5 seconds. When you add marks in TimeZero, re-export over the same file and the glasses pick up the change. Every `.gpx` file in the folder is loaded.
@@ -167,18 +167,18 @@ What the app gets:
 - **Your own track**, recorded by the bridge from GPS as you go, in `/userdata.json` as `own_track`. No export needed.
 - **The active route's waypoints, live**, if TimeZero sends RTE and WPL sentences. Enable them in TimeZero's NMEA output if offered.
 
-Try it with the included sample: `python tz_bridge.py --udp 10110 --gpx sample_tz_export.gpx` with the simulator running. You'll see four marks near Halifax Harbour.
+Try it with the included sample: `python navglasses_bridge.py --udp 10110 --gpx sample_tz_export.gpx` with the simulator running. You'll see four marks near Halifax Harbour.
 
 ## Several inputs, each at its own speed
 
 Every input option can be repeated, and everything is merged into one picture. Each serial port takes its own speed after a colon; `auto` tries 4800, 38400, 9600, 115200, 19200 and 57600 until it finds clean sentences.
 
 ```
-python tz_bridge.py --serial COM11:4800 --serial COM12:38400      # TimeZero at 4800, AIS receiver at 38400
-python tz_bridge.py --serial COM12:auto                           # find the speed by itself
-python tz_bridge.py --serial COM11:4800 --tcp 192.168.1.60:60001  # plus a WiFi gateway (e.g. Actisense W2K-1)
-python tz_bridge.py --udp 10110 --udp 10111                       # two UDP feeds
-python tz_bridge.py --replay mylog.nmea                           # replay a recorded log
+python navglasses_bridge.py --serial COM11:4800 --serial COM12:38400      # TimeZero at 4800, AIS receiver at 38400
+python navglasses_bridge.py --serial COM12:auto                           # find the speed by itself
+python navglasses_bridge.py --serial COM11:4800 --tcp 192.168.1.60:60001  # plus a WiFi gateway (e.g. Actisense W2K-1)
+python navglasses_bridge.py --udp 10110 --udp 10111                       # two UDP feeds
+python navglasses_bridge.py --replay mylog.nmea                           # replay a recorded log
 ```
 
 The status page's "Data feed" panel lists every input with its line count, speed and when it last sent something, so a silent or wrong-speed port stands out.
@@ -225,7 +225,7 @@ With both, each AIS ship would arrive twice, so the bridge merges them: a TimeZe
 
 | File | What it does |
 |---|---|
-| `tz_bridge.py` | The bridge |
+| `navglasses_bridge.py` | The bridge |
 | `status.html` | Live status page served at http://localhost:8080 |
 | `nmea_sim.py` | Simulated TimeZero output for testing |
 | `sample_tz_export.gpx` | Sample TimeZero export with marks, a route and a track |
@@ -236,13 +236,13 @@ With both, each AIS ship would arrive twice, so the bridge merges them: a TimeZe
 To capture TimeZero's output for testing (for example, to see how online AIS arrives), add `--record`:
 
 ```
-python tz_bridge.py --udp 10110 --record tz-test.nmea
+python navglasses_bridge.py --udp 10110 --record tz-test.nmea
 ```
 
 The bridge runs as normal and also saves every sentence it receives to `tz-test.nmea`, adding to the file if it already exists. Close the window to stop. Play a recording back later, without TimeZero, with:
 
 ```
-python tz_bridge.py --replay tz-test.nmea
+python navglasses_bridge.py --replay tz-test.nmea
 ```
 
 ## TimeZero's own tracks, live

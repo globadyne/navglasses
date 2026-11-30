@@ -1,4 +1,4 @@
-<title>TZ Glasses HUD</title>
+<title>NavGlasses HUD</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
@@ -76,7 +76,7 @@
   .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--muted); }
   .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
 
-  /* iPhone mock-up of the TZ Glasses app (mirrors ContentView.swift) */
+  /* iPhone mock-up of the NavGlasses app (mirrors ContentView.swift) */
   .phone { justify-self: center; width: 100%; max-width: 380px; background: #0b0b0c; border: 1px solid #2c2c2e; border-radius: 44px; padding: 14px; }
   .screen { background: var(--ios-bg); color: var(--ios-fg); border-radius: 32px; overflow: hidden; font: 15px/1.35 var(--font-ios); }
   .ios-bar { display: flex; justify-content: space-between; align-items: center; padding: 10px 22px 0; font-weight: 600; font-size: 14px; }
@@ -105,8 +105,8 @@
 <div class="wrap">
   <header>
     <div>
-      <h1>TZ Glasses HUD</h1>
-      <p class="lede">What the captain sees through the Ray-Ban Display, and the TZ Glasses app on the iPhone. The background is the real world; the glasses only add the bright labels. Drag the view or use the arrow keys to turn your head.</p>
+      <h1>NavGlasses HUD</h1>
+      <p class="lede">What the captain sees through the Ray-Ban Display, and the NavGlasses app on the iPhone. The background is the real world; the glasses only add the bright labels. Drag the view or use the arrow keys to turn your head.</p>
     </div>
     <span class="clock" id="clock">Sim time 00:00</span>
   </header>
@@ -234,10 +234,10 @@
   </div>
 
   <div class="lower">
-    <div class="phone" aria-label="TZ Glasses iPhone app">
+    <div class="phone" aria-label="NavGlasses iPhone app">
       <div class="screen">
         <div class="ios-bar"><span id="ios-time">4:02</span><span aria-hidden="true">●●● ▮</span></div>
-        <div class="ios-nav"><h3>TZ Glasses</h3><span class="ios-gear" aria-hidden="true">⚙︎</span></div>
+        <div class="ios-nav"><h3>NavGlasses</h3><span class="ios-gear" aria-hidden="true">⚙︎</span></div>
         <div class="ios-body">
           <div>
             <p class="ios-h">Lens view</p>
