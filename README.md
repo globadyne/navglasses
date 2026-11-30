@@ -79,3 +79,11 @@ python3 ios/tests/test_head_math.py
 cd android && ./gradlew test        # same head-tracking cases, plus lens layout and bridge JSON
 ```
 Checks the head-tracking maths (mirrored from `HeadMath.swift`) against simulated head movements, including both quaternion conventions, a reversed gyroscope, tilted heads and re-centring.
+
+## Licence
+
+Copyright (c) 2026 Hines Marine Services.
+
+TZ Glasses is licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE.md). You may use, copy and change it for any **noncommercial** purpose: personal use, study, hobby projects, and use by charities, schools and public bodies. **Commercial use**, including use on a working or charter vessel, selling it, or building it into a product or service, needs a separate commercial licence from Hines Marine Services.
+
+Third-party parts keep their own licences: Meta's Wearables Device Access Toolkit (fetched by Swift Package Manager and Gradle, under Meta's terms), com0com (GPL v2, bundled in the bridge installer as a separate program; see `bridge/installer/com0com-NOTICE.txt`), and the bridge's Python packages (aiohttp, pyserial, pyais and their dependencies, under their own open-source licences).
