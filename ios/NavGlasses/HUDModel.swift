@@ -66,12 +66,14 @@ enum MarkIcon: Sendable {
   /// TimeZero's numeric `Icon` values (UserObjects.tzdb) seen so far. Add the rest from the
   /// user's test marks (one mark per symbol, named after it).
   static let timeZeroIcons: [String: MarkIcon] = [
+    "4": .fish,      // single fish ("Bridge Test Mark", 2026-12-02)
     "17": .danger,   // skull (seen 2026-11-25)
   ]
 
   /// TimeZero's numeric `Color` values → lens colour, so a mark looks as it does on the chart.
   /// Add the rest from the user's test marks (one per colour, named after it).
   static let timeZeroColors: [String: String] = [
+    "1": "#ff5a4e",    // red ("Bridge Test Mark", 2026-12-02)
     "11": "#ffa040",   // orange (seen 2026-11-25)
   ]
 
