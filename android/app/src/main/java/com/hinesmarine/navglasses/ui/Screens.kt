@@ -284,6 +284,7 @@ private fun SettingsScreen(model: AppViewModel, onDone: () -> Unit) {
         "width until a label stays on its ship as you turn: too wide and labels move faster than the ship, too " +
         "narrow and they lag behind.") {
       SwitchRow("Reverse left and right", model.head.reverseDirection, model::updateReverseDirection)
+      SwitchRow("Predict head turns", model.head.predictTurns, model::updatePredictTurns)
       SliderRow("Display width: %.0f°".fmt(hud.fovDeg), hud.fovDeg, 12.0..40.0, 1.0) { model.updateHud(hud.copy(fovDeg = it)) }
     }
 

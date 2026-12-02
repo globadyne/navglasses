@@ -64,7 +64,7 @@ final class AppModel {
     bridgeAddress = d.string(forKey: "bridgeAddress") ?? ""
     useDemoData = d.object(forKey: "useDemoData") as? Bool ?? true
     lensMode = LensMode(rawValue: d.string(forKey: "lensMode") ?? "") ?? .picture
-    maxUpdatesPerSecond = d.object(forKey: "maxUpdatesPerSecond") as? Double ?? 4
+    maxUpdatesPerSecond = d.object(forKey: "maxUpdatesPerSecond") as? Double ?? 15
     useFixedHeading = d.bool(forKey: "useFixedHeading")
     fixedHeadingDeg = d.object(forKey: "fixedHeadingDeg") as? Double ?? 0
     var s = HUDSettings()
@@ -88,6 +88,7 @@ final class AppModel {
     if let v = d.dictionary(forKey: "sourceColors") as? [String: String] { s.sourceColors.merge(v) { $1 } }
     hud = s
     head.reverseDirection = d.bool(forKey: "reverseDirection")
+    head.predictTurns = d.object(forKey: "predictTurns") as? Bool ?? true
     if let src = HeadSource(rawValue: d.string(forKey: "headSource") ?? "") { head.source = src }
 
     head.currentBoatHeading = { [weak self] in self?.snapshot?.referenceHeading }
@@ -110,6 +111,7 @@ final class AppModel {
 
   func saveHeadSettings() {
     defaults.set(head.reverseDirection, forKey: "reverseDirection")
+    defaults.set(head.predictTurns, forKey: "predictTurns")
     defaults.set(head.source.rawValue, forKey: "headSource")
   }
 
@@ -232,6 +234,8 @@ final class AppModel {
   private func tick() async {
     refreshAcknowledged()
     let snap = snapshot
+    // Predict ahead by the time a picture takes to reach the glasses (Text mode is quicker).
+    head.predictionLead = glasses.isConnected ? glasses.lastSendMs / 1000 : 0
     let gaze = head.gaze(boatHeading: snap?.referenceHeading)
     let userData = useDemoData ? demo.userData : bridge.userData
     recordOwnTrack(snap, userData)

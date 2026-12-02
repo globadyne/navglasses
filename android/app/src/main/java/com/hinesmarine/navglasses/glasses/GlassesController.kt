@@ -237,7 +237,7 @@ class GlassesController(private val context: Context, private val scope: Corouti
 
     // Motion (experimental): head orientation. Unlike inputs it must be started.
     if (motion == null) {
-      s.addMotion(MotionConfiguration(samplingRate = MotionSamplingRate.HZ_30)).fold(
+      s.addMotion(MotionConfiguration(samplingRate = MotionSamplingRate.HZ_60)).fold(
           onSuccess = { m ->
             motion = m
             jobs += scope.launch { m.state.collect { motionStatus = it.toString().lowercase().replaceFirstChar(Char::uppercase) } }

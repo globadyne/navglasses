@@ -41,7 +41,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
   var bridgeAddress by mutableStateOf(prefs.getString("bridgeAddress", "") ?: ""); private set
   var useDemoData by mutableStateOf(prefs.getBoolean("useDemoData", true)); private set
   var lensMode by mutableStateOf(LensMode.entries.firstOrNull { it.name == prefs.getString("lensMode", null) } ?: LensMode.PICTURE); private set
-  var maxUpdatesPerSecond by mutableStateOf(prefs.getFloat("maxUpdatesPerSecond", 4f).toDouble()); private set
+  var maxUpdatesPerSecond by mutableStateOf(prefs.getFloat("maxUpdatesPerSecond", 15f).toDouble()); private set
   var hud by mutableStateOf(HudSettings(
       fovDeg = prefs.getFloat("fovDeg", 20f).toDouble(),
       cpaCautionNm = prefs.getFloat("cpaCautionNm", 0.5f).toDouble(),
@@ -65,6 +65,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
   init {
     head.reverseDirection = prefs.getBoolean("reverseDirection", false)
+    head.predictTurns = prefs.getBoolean("predictTurns", true)
     HeadSource.entries.firstOrNull { it.name == prefs.getString("headSource", null) }?.let { head.select(it) }
     head.currentBoatHeading = { bridge.snapshot?.referenceHeading }
     glasses.onHeadSample = { head.ingestGlasses(it) }
@@ -132,6 +133,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     prefs.edit().putString("headSource", src.name).apply()
   }
 
+  fun updatePredictTurns(on: Boolean) {
+    head.predictTurns = on
+    prefs.edit().putBoolean("predictTurns", on).apply()
+  }
+
   fun updateReverseDirection(on: Boolean) {
     head.reverseDirection = on
     prefs.edit().putBoolean("reverseDirection", on).apply()
@@ -182,6 +188,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val now = System.currentTimeMillis()
     ackExpiry.entries.removeAll { it.value <= now }
     val snap = bridge.snapshot
+    // Predict ahead by the time a picture takes to reach the glasses (Text mode is quicker).
+    head.predictionLead = if (glasses.isConnected) glasses.lastSendMs / 1000 else 0.0
     val gaze = head.gaze(snap?.referenceHeading)
     val f = HudBuilder.build(snap, gaze, hud, ackExpiry.keys.toSet())
     frame = f

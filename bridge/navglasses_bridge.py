@@ -1713,7 +1713,7 @@ def main():
     p.add_argument("--tz-track-points", type=int, default=20000, help="at most this many TimeZero track points")
     p.add_argument("--mark-range", type=float, help="send marks within this many nm (default 10)")
     p.add_argument("--port", type=int, help="HTTP/WebSocket port (default 8080)")
-    p.add_argument("--interval", type=float, default=0.5, help="seconds between live updates")
+    p.add_argument("--interval", type=float, default=0.25, help="seconds between live updates")
     p.add_argument("--config", help="settings file, edited on the Settings page "
                                      "(the installed bridge uses C:\\ProgramData\\NavGlasses Bridge\\config.json)")
     p.add_argument("--record", help="also save the raw NMEA received to this file (appends; play it back with --replay)")

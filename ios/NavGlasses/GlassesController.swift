@@ -261,7 +261,7 @@ final class GlassesController {
     // Motion (experimental): head orientation.
     if motion == nil {
       do {
-        if let m = try session.addMotion(configuration: MotionConfiguration(samplingRate: .hz30)) {
+        if let m = try session.addMotion(configuration: MotionConfiguration(samplingRate: .hz60)) {
           motion = m
           tokens.append(m.statePublisher.listen { [weak self] state in
             Task { @MainActor in self?.motionStatus = "\(state)".capitalized }

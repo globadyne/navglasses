@@ -49,6 +49,8 @@ App icon is `Assets.xcassets/AppIcon.appiconset/AppIcon.png` (1024 px, no alpha;
 
 Gaze = boat heading at calibration + head turn since calibration + fine-tune. Using the heading at calibration (not live) is intentional: the glasses measure against the world, so labels stay put when the boat turns under a still head.
 
+**Lag (2026-12-02, first real-glasses test):** the user found it laggy. Default max updates per second raised 4 → 15 (sends never overlap, so the cap only matters when Bluetooth is fast), Motion and the phone's sensors 30 → 60 Hz, bridge `--interval` 0.5 → 0.25 s. `HeadTracker.predictTurns` (Settings, on by default) leads the head turn by the measured send time (`glasses.lastSendMs`, capped 0.3 s, at most 25°), using a smoothed turn rate from successive samples (ignored under 3°/s, so a still head doesn't wobble). Not in HeadMath, so the three-way HeadMath rule doesn't apply. Users who saved the old default keep 4 until they move the slider.
+
 ## Bridge facts
 
 - TimeZero 4 output has no raw AIS (VDM). AIS arrives as **TTM** (target number, range, bearing, speed, course, CPA, TCPA, name), so there's no vessel type. TZ5 can export AIS, or the AIS receiver can be fed to the bridge directly.
@@ -97,5 +99,4 @@ The user wants charted aids to navigation (buoys, beacons, lights) on the lens, 
 
 ## Ideas not built yet
 
-- Predict head yaw ahead by the measured display latency (gyro rate × latency) so labels don't trail on fast turns.
 - Bonjour discovery of the bridge, so there's no IP to type.

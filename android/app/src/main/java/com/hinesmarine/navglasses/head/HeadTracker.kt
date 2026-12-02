@@ -35,6 +35,10 @@ class HeadTracker(context: Context) : SensorEventListener {
   /** Correction the wearer adds by swiping (degrees, positive = starboard). */
   var fineTuneDeg by mutableDoubleStateOf(0.0)
   var reverseDirection by mutableStateOf(false)
+  /** Draw where the head will be pointing when the picture reaches the glasses, not where it was. */
+  var predictTurns by mutableStateOf(true)
+  /** How far ahead to predict, seconds. AppViewModel sets it from the measured time to send a picture. */
+  var predictionLead = 0.0
 
   var headTurnDeg by mutableStateOf<Double?>(null); private set
   var status by mutableStateOf("Waiting for motion data"); private set
@@ -48,6 +52,10 @@ class HeadTracker(context: Context) : SensorEventListener {
   private var pendingCalibration = true
   private var rateCount = 0
   private var rateWindowStart = System.nanoTime()
+  private var lastSampleNanos = 0L
+  /** Smoothed head turn rate, degrees per second (positive = turning to starboard). */
+  private var turnRateDps = 0.0
+  private var lastTurn: Pair<Double, Long>? = null
 
   private val sensors = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
   private var gravity: Vec3? = null
@@ -59,7 +67,12 @@ class HeadTracker(context: Context) : SensorEventListener {
       // Calibrated before the boat's heading arrived: assume the boat hasn't turned since.
       if (headingAtCalibration == null) headingAtCalibration = boatHeading
       val base = headingAtCalibration ?: boatHeading ?: 0.0
-      Geo.wrap360(base + (if (reverseDirection) -turn else turn) + fineTuneDeg)
+      var ahead = turn
+      if (predictTurns && System.nanoTime() - lastSampleNanos < 250_000_000L) {
+        // Lead the turn by the send delay, capped so a jerk of the head can't throw labels far off.
+        ahead += (turnRateDps * predictionLead.coerceIn(0.0, 0.3)).coerceIn(-25.0, 25.0)
+      }
+      Geo.wrap360(base + (if (reverseDirection) -ahead else ahead) + fineTuneDeg)
     }
   }
 
@@ -78,6 +91,8 @@ class HeadTracker(context: Context) : SensorEventListener {
     math.calibrate()
     pendingCalibration = !math.isCalibrated
     headTurnDeg = if (math.isCalibrated) 0.0 else null
+    lastTurn = null
+    turnRateDps = 0.0
     status = if (math.isCalibrated) "Tracking" else "Waiting for motion data"
   }
 
@@ -91,15 +106,32 @@ class HeadTracker(context: Context) : SensorEventListener {
   private fun ingest(sample: HeadSample) {
     val turn = math.ingest(sample)
     if (pendingCalibration) recenter()   // first samples: assume the wearer faces the bow
-    else headTurnDeg = turn
+    else {
+      headTurnDeg = turn
+      updateTurnRate(turn, sample.timestampNs)
+    }
     rateCount++
     val now = System.nanoTime()
+    lastSampleNanos = now
     val elapsed = (now - rateWindowStart) / 1e9
     if (elapsed >= 1) {
       samplesPerSecond = rateCount / elapsed
       rateCount = 0
       rateWindowStart = now
     }
+  }
+
+  /** Turn rate from successive samples, lightly smoothed so sensor jitter doesn't make labels shake. */
+  private fun updateTurnRate(turn: Double?, t: Long) {
+    if (turn == null) { lastTurn = null; turnRateDps = 0.0; return }
+    val prev = lastTurn
+    lastTurn = turn to t
+    if (prev == null || t <= prev.second) return
+    val dt = (t - prev.second) / 1e9
+    if (dt <= 0 || dt >= 0.2) { turnRateDps = 0.0; return }
+    val rate = Geo.wrap180(turn - prev.first) / dt
+    turnRateDps = turnRateDps * 0.6 + rate * 0.4
+    if (kotlin.math.abs(turnRateDps) < 3) turnRateDps = 0.0  // still: no prediction, no wobble
   }
 
   fun select(newSource: HeadSource) {
@@ -131,7 +163,7 @@ class HeadTracker(context: Context) : SensorEventListener {
     val rot = sensors.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR)
     if (rot == null) { status = "This phone has no motion sensors"; return }
     status = "Using the phone's motion sensors"
-    val period = 33_333 // µs, 30 Hz
+    val period = 16_667 // µs, 60 Hz
     sensors.registerListener(this, rot, period)
     sensors.getDefaultSensor(Sensor.TYPE_GRAVITY)?.let { sensors.registerListener(this, it, period) }
     sensors.getDefaultSensor(Sensor.TYPE_GYROSCOPE)?.let { sensors.registerListener(this, it, period) }

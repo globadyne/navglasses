@@ -44,6 +44,10 @@ final class HeadTracker {
   /// Small correction the wearer can add by swiping (degrees, positive = starboard).
   var fineTuneDeg: Double = 0
   var reverseDirection = false
+  /// Draw where the head will be pointing when the picture reaches the glasses, not where it was.
+  var predictTurns = true
+  /// How far ahead to predict, seconds. AppModel sets it from the measured time to send a picture.
+  @ObservationIgnored var predictionLead: Double = 0
 
   private(set) var headTurnDeg: Double?
   private(set) var status = "Waiting for motion data"
@@ -56,6 +60,9 @@ final class HeadTracker {
   @ObservationIgnored private let phoneMotion = CMMotionManager()
   @ObservationIgnored private var rateCount = 0
   @ObservationIgnored private var rateWindowStart = Date()
+  /// Smoothed head turn rate, degrees per second (positive = turning to starboard).
+  @ObservationIgnored private var turnRateDps: Double = 0
+  @ObservationIgnored private var lastTurn: (deg: Double, t: Int64)?
 
   /// Called with the boat's current heading whenever it is known.
   @ObservationIgnored var currentBoatHeading: () -> Double? = { nil }
@@ -75,7 +82,13 @@ final class HeadTracker {
         headingAtCalibration = h
       }
       let base = headingAtCalibration ?? boatHeading ?? 0
-      let signed = reverseDirection ? -turn : turn
+      var ahead = turn
+      if predictTurns, let at = lastSampleAt, Date().timeIntervalSince(at) < 0.25 {
+        // Lead the turn by the send delay, capped so a jerk of the head can't throw labels far off.
+        let lead = min(max(predictionLead, 0), 0.3)
+        ahead += max(-25, min(25, turnRateDps * lead))
+      }
+      let signed = reverseDirection ? -ahead : ahead
       return Geo.wrap360(base + signed + fineTuneDeg)
     }
   }
@@ -99,6 +112,8 @@ final class HeadTracker {
     math.calibrate()
     pendingCalibration = !math.isCalibrated
     headTurnDeg = math.isCalibrated ? 0 : nil
+    lastTurn = nil
+    turnRateDps = 0
     status = math.isCalibrated ? "Tracking" : "Waiting for motion data"
   }
 
@@ -117,8 +132,21 @@ final class HeadTracker {
       recenter()
     } else {
       headTurnDeg = turn
+      updateTurnRate(turn, at: sample.timestampNs)
     }
     countRate()
+  }
+
+  /// Turn rate from successive samples, lightly smoothed so sensor jitter doesn't make labels shake.
+  private func updateTurnRate(_ turn: Double?, at t: Int64) {
+    guard let turn else { lastTurn = nil; turnRateDps = 0; return }
+    defer { lastTurn = (turn, t) }
+    guard let prev = lastTurn, t > prev.t else { return }
+    let dt = Double(t - prev.t) / 1e9
+    guard dt > 0, dt < 0.2 else { turnRateDps = 0; return }
+    let rate = Geo.wrap180(turn - prev.deg) / dt
+    turnRateDps = turnRateDps * 0.6 + rate * 0.4
+    if abs(turnRateDps) < 3 { turnRateDps = 0 }  // still: no prediction, no wobble
   }
 
   private func countRate() {
@@ -155,7 +183,7 @@ final class HeadTracker {
       return
     }
     status = "Using the phone's motion sensors"
-    phoneMotion.deviceMotionUpdateInterval = 1.0 / 30
+    phoneMotion.deviceMotionUpdateInterval = 1.0 / 60
     phoneMotion.startDeviceMotionUpdates(using: .xArbitraryZVertical, to: .main) { [weak self] motion, _ in
       guard let self, let m = motion else { return }
       let q = m.attitude.quaternion

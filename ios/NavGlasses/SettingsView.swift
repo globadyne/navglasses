@@ -67,6 +67,10 @@ struct SettingsView: View {
             get: { model.head.reverseDirection },
             set: { model.head.reverseDirection = $0; model.saveHeadSettings() }
           ))
+          Toggle("Predict head turns", isOn: Binding(
+            get: { model.head.predictTurns },
+            set: { model.head.predictTurns = $0; model.saveHeadSettings() }
+          ))
           VStack(alignment: .leading) {
             Text("Display width: \(model.hud.fovDeg, specifier: "%.0f")°")
             Slider(value: $model.hud.fovDeg, in: 12...40, step: 1)
@@ -74,7 +78,7 @@ struct SettingsView: View {
         } header: {
           Text("Head tracking")
         } footer: {
-          Text("Turn on Reverse if labels move the wrong way when you turn your head. Adjust Display width until a label stays on its ship as you turn: too wide and labels move faster than the ship, too narrow and they lag behind.")
+          Text("Turn on Reverse if labels move the wrong way when you turn your head. Adjust Display width until a label stays on its ship as you turn: too wide and labels move faster than the ship, too narrow and they lag behind. Predict head turns draws where you'll be looking by the time the picture reaches the glasses, so labels don't trail on quick turns; turn it off if labels overshoot.")
         }
 
         Section {
