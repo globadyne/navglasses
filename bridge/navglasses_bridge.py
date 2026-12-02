@@ -744,6 +744,7 @@ class BoatState:
         self.mark_range = 10.0
         self.own_track = []
         self.nmea_wpts = {}          # name -> {lat, lon} from WPL
+        self.leg_wpts = []           # waypoints seen in RMB/BWC, in the order TimeZero went to them
         self.nmea_route = {}         # active route from RTE: name + waypoint names
         self.nmea_route_parts = {}
 
@@ -1124,6 +1125,18 @@ class BoatState:
                 route["next_index"] = ar["next_index"]
                 route["waypoints"] = [{"name": p["name"], **self._rel(own, p, ref_hdg)} for p in r["points"]]
 
+        # Neither of those: build the leg being sailed from TimeZero's navigation sentences.
+        # RMB/BWC give the next waypoint's position and BOD the leg's bearing (TimeZero 4 can't
+        # output RTE/WPL). Waypoints are remembered as TimeZero moves on, so legs already
+        # sailed are drawn too; before that, the start of the leg is placed behind the boat.
+        if "waypoints" not in route and route.get("wp_lat") is not None and route.get("wp_lon") is not None:
+            wps = self._legs_from_nav(route, own)
+            if wps:
+                route["waypoints"] = [{"name": p["name"], **self._rel(own, p, ref_hdg)} for p in wps]
+                route["next_index"] = len(wps) - 1
+                route.setdefault("route_name", "Active leg")
+                route["waypoints_from"] = "navigation"
+
         # marks from TimeZero (database or GPX export), nearest first, within range
         marks = []
         if "lat" in own and "lon" in own:
@@ -1149,6 +1162,36 @@ class BoatState:
                       "marks_loaded": len(self.user.marks), "routes_loaded": len(self.user.routes),
                       "tracks_loaded": len(self.user.tracks), "gpx_errors": self.user.errors},
         }
+
+    def _legs_from_nav(self, route, own):
+        """Waypoints for the active leg (and earlier ones) from RMB/BWC/BOD alone."""
+        name = route.get("to_wp") or "Next"
+        dest = {"name": name, "lat": route["wp_lat"], "lon": route["wp_lon"]}
+        seen = self.leg_wpts
+        if seen and seen[-1]["name"] == name:
+            seen[-1] = dest  # same waypoint; keep its latest position
+        else:
+            # A jump of more than 50 nm means a different route: start over.
+            if seen and rel_geometry(seen[-1], dest)[0] > 50:
+                seen.clear()
+            seen.append(dest)
+            del seen[:-20]
+        chain = seen[:-1]
+        frm = route.get("from_wp")
+        if chain and (not frm or chain[-1]["name"] == frm):
+            return chain + [dest]  # the previous waypoint is where this leg starts
+        # Start of the leg not known yet: put it behind the boat along the leg's bearing.
+        leg = route.get("leg_bearing")
+        if leg is None:
+            if "lat" not in own or "lon" not in own:
+                return []
+            leg = rel_geometry(own, dest)[1]  # no BOD: assume the boat is on the leg
+        back = (route.get("range_nm") or 0) + 0.5
+        b = math.radians((leg + 180) % 360)
+        start = {"name": frm or "Start",
+                 "lat": dest["lat"] + back * math.cos(b) / 60,
+                 "lon": dest["lon"] + back * math.sin(b) / (60 * math.cos(math.radians(dest["lat"])))}
+        return [start, dest]
 
     def _rel(self, own, p, ref_hdg):
         if "lat" not in own or "lon" not in own:
