@@ -35,6 +35,9 @@ struct ContentView: View {
         .padding()
       }
       .navigationTitle("NavGlasses")
+      .safeAreaInset(edge: .bottom) {
+        Text("Built \(AppBuild.builtText)").font(.caption2).foregroundStyle(.secondary)
+      }
       .toolbar {
         Button { showSettings = true } label: { Image(systemName: "gearshape") }
           .accessibilityLabel("Settings")

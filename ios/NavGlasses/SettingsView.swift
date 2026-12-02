@@ -177,6 +177,11 @@ struct SettingsView: View {
         } footer: {
           Text("Sounds the alarm when the boat is heading for a danger mark: TimeZero's skull symbol, or a mark named like \"shoal\", \"rock\", \"wreck\" or \"danger\". It goes off when the mark is within the first distance and your course over ground passes closer than the second. The mark turns red; tap the glasses to silence it for 2 minutes.")
         }
+
+        Section("About") {
+          LabeledContent("Version", value: AppBuild.version)
+          LabeledContent("Built", value: AppBuild.builtText)
+        }
       }
       .navigationTitle("Settings")
       .toolbar { Button("Done") { dismiss() } }
@@ -210,5 +215,23 @@ struct SettingsView: View {
         if show { model.hud.hiddenSources.remove(key) } else { model.hud.hiddenSources.insert(key) }
       }
     ))
+  }
+}
+
+/// Which build is on the phone: the time the app was compiled (the app binary's date), so a
+/// fresh Xcode Run is easy to confirm.
+enum AppBuild {
+  static var version: String {
+    let info = Bundle.main.infoDictionary
+    let v = info?["CFBundleShortVersionString"] as? String ?? "?"
+    let b = info?["CFBundleVersion"] as? String ?? "?"
+    return "\(v) (\(b))"
+  }
+
+  static var builtText: String {
+    guard let url = Bundle.main.executableURL,
+          let date = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date
+    else { return "unknown" }
+    return date.formatted(date: .abbreviated, time: .shortened)
   }
 }
