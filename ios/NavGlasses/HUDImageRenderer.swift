@@ -12,7 +12,11 @@ enum HUDImageRenderer {
   static let size = CGSize(width: 600, height: 600)
 
   private static let hud = UIColor(red: 0.56, green: 0.94, blue: 0.78, alpha: 1)
-  private static let hudDim = UIColor(red: 0.56, green: 0.94, blue: 0.78, alpha: 0.6)
+  private static let hudDimBase = UIColor(red: 0.56, green: 0.94, blue: 0.78, alpha: 0.6)
+  /// The quieter green; full strength with the daylight boost.
+  private static var hudDim: UIColor { boost ? hud : hudDimBase }
+  /// Daylight boost for the frame being drawn (bigger, bolder text). Set by render(); main thread only.
+  private static var boost = false
   private static let amber = UIColor(red: 1.0, green: 0.76, blue: 0.40, alpha: 1)
   private static let red = UIColor(red: 1.0, green: 0.49, blue: 0.43, alpha: 1)
   /// "#rrggbb" -> colour; nil if it doesn't parse.
@@ -34,16 +38,17 @@ enum HUDImageRenderer {
   }
 
   private static func font(_ size: CGFloat, _ weight: UIFont.Weight = .medium) -> UIFont {
-    UIFont.monospacedSystemFont(ofSize: size, weight: weight)
+    UIFont.monospacedSystemFont(ofSize: boost ? size * 1.2 : size, weight: boost ? .bold : weight)
   }
 
   private static func labelFont(_ size: CGFloat) -> UIFont {
-    UIFont.systemFont(ofSize: size, weight: .semibold).withCondensed()
+    UIFont.systemFont(ofSize: boost ? size * 1.2 : size, weight: boost ? .heavy : .semibold).withCondensed()
   }
 
   /// - Parameter scale: 1 for the glasses (600 px); the phone preview can use the screen scale.
   static func render(_ f: HUDFrame, sourceColors: [String: String] = HUDSettings.defaultSourceColors,
                      scale: CGFloat = 1) -> UIImage {
+    boost = f.boost
     let format = UIGraphicsImageRendererFormat()
     format.scale = scale
     format.opaque = true

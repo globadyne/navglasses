@@ -38,6 +38,12 @@ struct SettingsView: View {
             Text("Max updates per second: \(model.maxUpdatesPerSecond, specifier: "%.0f")")
             Slider(value: $model.maxUpdatesPerSecond, in: 1...15, step: 1)
           }
+          Picker("Picture size", selection: $model.pictureScale) {
+            Text("Sharp").tag(1.0)
+            Text("Faster").tag(0.67)
+            Text("Fastest").tag(0.5)
+          }
+          Toggle("Bright and bold (daylight)", isOn: $model.hud.daylightBoost)
           Toggle("Simulated glasses", isOn: Binding(
             get: { model.glasses.simulated },
             set: { model.glasses.useSimulatedGlasses($0) }
@@ -45,7 +51,7 @@ struct SettingsView: View {
         } header: {
           Text("Glasses")
         } footer: {
-          Text("Picture sends the HUD as an image (colour, exact positions). Text uses Meta's layout components, which send less data and may update faster. Try both on the glasses and compare the update rate on the main screen.")
+          Text("Picture sends the HUD as an image (colour, exact positions). Text uses Meta's layout components, which send less data and may update faster. Try both on the glasses and compare the update rate on the main screen. Picture size: a smaller picture reaches the glasses sooner, so labels keep up better when you turn your head, a little less crisp. Bright and bold makes text bigger and heavier for sunshine; the display's own brightness is set on the glasses.")
         }
 
         Section {

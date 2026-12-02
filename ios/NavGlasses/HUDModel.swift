@@ -230,6 +230,8 @@ struct HUDFrame: Equatable, Sendable {
   var message: String?
   /// Day, or one of the night looks (picture lens only).
   var look: LensLook = .day
+  /// Daylight boost: bigger, bolder text and no dimmed parts, so the lens reads in sunshine.
+  var boost = false
 
   static let waiting = HUDFrame(message: "Waiting for boat data")
 }
@@ -272,6 +274,8 @@ struct HUDSettings: Equatable, Sendable {
   var lensLook: LensLook = .day
   /// With a night look chosen: use Day while the sun is up, the night look after sunset.
   var lookAtSunset: Bool = true
+  /// Bigger, bolder text and no dimmed parts in the Day look, for bright sunshine.
+  var daylightBoost: Bool = false
 }
 
 /// Night looks dim everything except marks (which glow) and alarms, so gear stands out

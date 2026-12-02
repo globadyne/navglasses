@@ -22,6 +22,8 @@ final class AppModel {
   var useDemoData: Bool { didSet { save(); applyDataSource() } }
   var lensMode: LensMode { didSet { save() } }
   var maxUpdatesPerSecond: Double { didSet { save() } }
+  /// Size of the picture sent to the glasses: 1 = 600 px (sharpest), smaller sends faster.
+  var pictureScale: Double { didSet { save() } }
   var hud: HUDSettings { didSet { save() } }
   /// For a boat with no compass that isn't moving (no heading, no course): the way the bow
   /// points, typed in. Only used while the boat sends neither.
@@ -65,6 +67,7 @@ final class AppModel {
     useDemoData = d.object(forKey: "useDemoData") as? Bool ?? true
     lensMode = LensMode(rawValue: d.string(forKey: "lensMode") ?? "") ?? .picture
     maxUpdatesPerSecond = d.object(forKey: "maxUpdatesPerSecond") as? Double ?? 15
+    pictureScale = d.object(forKey: "pictureScale") as? Double ?? 0.67
     useFixedHeading = d.bool(forKey: "useFixedHeading")
     fixedHeadingDeg = d.object(forKey: "fixedHeadingDeg") as? Double ?? 0
     var s = HUDSettings()
@@ -85,6 +88,7 @@ final class AppModel {
     if let v = d.stringArray(forKey: "hiddenSources") { s.hiddenSources = Set(v) }
     if let v = LensLook(rawValue: d.string(forKey: "lensLook") ?? "") { s.lensLook = v }
     if let v = d.object(forKey: "lookAtSunset") as? Bool { s.lookAtSunset = v }
+    if let v = d.object(forKey: "daylightBoost") as? Bool { s.daylightBoost = v }
     if let v = d.dictionary(forKey: "sourceColors") as? [String: String] { s.sourceColors.merge(v) { $1 } }
     hud = s
     head.reverseDirection = d.bool(forKey: "reverseDirection")
@@ -120,6 +124,7 @@ final class AppModel {
     defaults.set(useDemoData, forKey: "useDemoData")
     defaults.set(lensMode.rawValue, forKey: "lensMode")
     defaults.set(maxUpdatesPerSecond, forKey: "maxUpdatesPerSecond")
+    defaults.set(pictureScale, forKey: "pictureScale")
     defaults.set(useFixedHeading, forKey: "useFixedHeading")
     defaults.set(fixedHeadingDeg, forKey: "fixedHeadingDeg")
     defaults.set(hud.fovDeg, forKey: "fovDeg")
@@ -140,6 +145,7 @@ final class AppModel {
     defaults.set(hud.sourceColors, forKey: "sourceColors")
     defaults.set(hud.lensLook.rawValue, forKey: "lensLook")
     defaults.set(hud.lookAtSunset, forKey: "lookAtSunset")
+    defaults.set(hud.daylightBoost, forKey: "daylightBoost")
   }
 
   private func applyDataSource() {
@@ -244,6 +250,7 @@ final class AppModel {
                              tracks: TrackInput(own: ownTrack, saved: userData?.tracks ?? []))
     if fixedHeadingActive, f.message == nil { f.headingText += " SET" }   // not from a compass
     f.look = look(at: snap)
+    f.boost = hud.daylightBoost && f.look == .day
     frame = f
 
     let now = Date()
@@ -258,7 +265,10 @@ final class AppModel {
     guard f != lastSentFrame || now.timeIntervalSince(lastSentAt) > 2 else { return }
     lastSentFrame = f
     lastSentAt = now
-    let image = lensMode == .picture ? (preview ?? HUDImageRenderer.render(f, sourceColors: hud.sourceColors)) : nil
+    // Draw this frame fresh for the glasses (the phone preview can be up to 0.1 s old), at the
+    // chosen size: a smaller picture crosses Bluetooth faster, so the lens keeps up better.
+    let image = lensMode == .picture
+      ? HUDImageRenderer.render(f, sourceColors: hud.sourceColors, scale: CGFloat(pictureScale)) : nil
     let mode = lensMode
     Task { await self.glasses.send(frame: f, mode: mode, image: image) }
   }
