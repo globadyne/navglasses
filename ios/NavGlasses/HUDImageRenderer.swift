@@ -17,6 +17,9 @@ enum HUDImageRenderer {
   private static var hudDim: UIColor { boost ? hud : hudDimBase }
   /// Daylight boost for the frame being drawn (bigger, bolder text). Set by render(); main thread only.
   private static var boost = false
+  /// Line weight for frames, icons and boxes. Black is see-through on the lens and only lit pixels
+  /// show, so thicker lines read as bolder, brighter frames (first real-glasses test: too faint).
+  private static func bold(_ w: CGFloat) -> CGFloat { w * (boost ? 2.0 : 1.6) }
   private static let amber = UIColor(red: 1.0, green: 0.76, blue: 0.40, alpha: 1)
   private static let red = UIColor(red: 1.0, green: 0.49, blue: 0.43, alpha: 1)
   /// "#rrggbb" -> colour; nil if it doesn't parse.
@@ -92,7 +95,7 @@ enum HUDImageRenderer {
     let x = p.x, y = p.y
     c.setStrokeColor(color.cgColor)
     c.setFillColor(color.cgColor)
-    c.setLineWidth(2.5)
+    c.setLineWidth(bold(2.5))
     switch icon {
     case .fish:
       c.strokeEllipse(in: CGRect(x: x - 13, y: y - 6, width: 22, height: 12))
@@ -150,7 +153,7 @@ enum HUDImageRenderer {
       }
       let col = style == .passed ? UIColor(red: 0.55, green: 0.59, blue: 0.63, alpha: 0.45)
                                  : UIColor(red: 0.88, green: 0.92, blue: 0.96, alpha: 0.6)
-      c.setStrokeColor(col.cgColor); c.setLineWidth(2.5); c.setLineDash(phase: 0, lengths: [12, 9])
+      c.setStrokeColor(col.cgColor); c.setLineWidth(bold(2.5)); c.setLineDash(phase: 0, lengths: [12, 9])
       c.strokePath()
       c.setLineDash(phase: 0, lengths: [])
     }
@@ -164,14 +167,14 @@ enum HUDImageRenderer {
       let thick = max(abs(seg.al.y - seg.ar.y), abs(seg.bl.y - seg.br.y),
                       hypot(seg.al.x - seg.ar.x, seg.al.y - seg.ar.y) * 0.3)
       if thick < 5 {
-        c.setStrokeColor(fill.cgColor); c.setLineWidth(5); c.setLineCap(.round)
+        c.setStrokeColor(fill.cgColor); c.setLineWidth(bold(5)); c.setLineCap(.round)
         c.move(to: CGPoint(x: (seg.al.x + seg.ar.x) / 2, y: (seg.al.y + seg.ar.y) / 2))
         c.addLine(to: CGPoint(x: (seg.bl.x + seg.br.x) / 2, y: (seg.bl.y + seg.br.y) / 2))
         c.strokePath(); c.setLineCap(.butt)
         continue
       }
       quad([seg.al, seg.bl, seg.br, seg.ar], fill)
-      c.setStrokeColor(UIColor(white: 1, alpha: 0.55).cgColor); c.setLineWidth(1.5)
+      c.setStrokeColor(UIColor(white: 1, alpha: 0.55).cgColor); c.setLineWidth(bold(1.5))
       c.move(to: cg(seg.al)); c.addLine(to: cg(seg.bl))
       c.move(to: cg(seg.ar)); c.addLine(to: cg(seg.br))
       c.strokePath()
@@ -181,7 +184,7 @@ enum HUDImageRenderer {
       let col = !r.active ? UIColor(red: 0.88, green: 0.92, blue: 0.96, alpha: 0.8)
         : w.passed ? UIColor(red: 0.55, green: 0.59, blue: 0.63, alpha: 0.6) : UIColor.white
       let x = w.at.x, y = w.at.y, d = 8.0
-      c.setStrokeColor(col.cgColor); c.setLineWidth(2)
+      c.setStrokeColor(col.cgColor); c.setLineWidth(bold(2))
       c.move(to: CGPoint(x: x, y: y - d)); c.addLine(to: CGPoint(x: x + d, y: y))
       c.addLine(to: CGPoint(x: x, y: y + d)); c.addLine(to: CGPoint(x: x - d, y: y)); c.closePath()
       c.strokePath()
@@ -208,10 +211,10 @@ enum HUDImageRenderer {
       switch t.style {
       case .own:
         c.setStrokeColor(UIColor(red: 1.0, green: 0.80, blue: 0.35, alpha: 1).cgColor)
-        c.setLineWidth(3.5)
+        c.setLineWidth(bold(3.5))
       case .saved:
         c.setStrokeColor(UIColor(red: 0.43, green: 0.77, blue: 1.0, alpha: 1).cgColor)
-        c.setLineWidth(2.5); c.setLineDash(phase: 0, lengths: [3, 7])
+        c.setLineWidth(bold(2.5)); c.setLineDash(phase: 0, lengths: [3, 7])
       }
       c.strokePath()
       c.setLineDash(phase: 0, lengths: []); c.setLineCap(.butt); c.setLineJoin(.miter)
@@ -261,18 +264,23 @@ enum HUDImageRenderer {
     }
     func leader(_ x: CGFloat, from top: CGFloat, to bottom: CGFloat, _ col: UIColor, width: CGFloat) {
       guard top < bottom else { return }
-      c.setStrokeColor(col.cgColor); c.setLineWidth(width)
+      c.setStrokeColor(col.cgColor); c.setLineWidth(bold(width))
       c.move(to: CGPoint(x: x, y: top)); c.addLine(to: CGPoint(x: x, y: bottom)); c.strokePath()
     }
+    var below = 0, above = 0
     for item in f.items.sorted(by: { $0.rangeNm < $1.rangeNm }) {
       let x = CGFloat(item.x) * W
-      let y = min(max(CGFloat(item.y) * H, 110), H - 30)
+      // Looking up or down can put a target's water line off the lens: count it, don't pin it.
+      let rawY = CGFloat(item.y) * H
+      if rawY > H + 20 { below += 1; continue }
+      if rawY < 60 { above += 1; continue }
+      let y = min(max(rawY, 110), H - 30)
       // Alarms are amber or red; otherwise each target source has its own colour.
       let col = item.severity == .normal
         ? quiet(item.source.flatMap { sourceColors[$0] }.flatMap { color(hex: $0) } ?? hud) : color(item.severity)
 
       c.setStrokeColor(col.cgColor)
-      c.setLineWidth(3)
+      c.setLineWidth(bold(3))
       var top = y
       switch item.kind {
       case .waypoint:
@@ -287,7 +295,7 @@ enum HUDImageRenderer {
         top = y - 2 * r
       case .vessel:
         // Corner brackets around where the ship sits, resting on the water line.
-        let bw: CGFloat = 30, bh: CGFloat = 18, k: CGFloat = 11, cy = y - bh * 0.7
+        let bw: CGFloat = 30, bh: CGFloat = 18, k: CGFloat = 15, cy = y - bh * 0.7
         for (px, py, sx, sy) in [(x - bw, cy - bh, 1.0, 1.0), (x + bw, cy - bh, -1.0, 1.0),
                                  (x - bw, cy + bh, 1.0, -1.0), (x + bw, cy + bh, -1.0, -1.0)] as [(CGFloat, CGFloat, CGFloat, CGFloat)] {
           c.move(to: CGPoint(x: px + sx * k, y: py)); c.addLine(to: CGPoint(x: px, y: py))
@@ -309,6 +317,7 @@ enum HUDImageRenderer {
     // TimeZero marks: icon on the water, one-line label above, stepped clear of other labels.
     for m in f.marks {
       let x = CGFloat(m.x) * W
+      if CGFloat(m.y) * H > H + 20 || CGFloat(m.y) * H < 60 { continue }   // off the lens (looking up or down)
       let y = min(max(CGFloat(m.y) * H, 100), f.alarmTitle != nil ? H - 122 : H - 30)   // keep clear of the alarm banner
       let col = m.alarm ? red : markColor
       if night {
@@ -346,11 +355,20 @@ enum HUDImageRenderer {
       }
     }
 
+    // Targets whose water line is off the lens because the wearer is looking up or down.
+    if below > 0 {
+      text("▼ \(below) BELOW", at: CGPoint(x: W / 2, y: f.alarmTitle != nil ? H - 134 : H - 86),
+           font: font(20, .semibold), color: quiet(hudDim), align: .center)
+    }
+    if above > 0 {
+      text("▲ \(above) ABOVE", at: CGPoint(x: W / 2, y: 86), font: font(20, .semibold), color: quiet(hudDim), align: .center)
+    }
+
     // Bottom: alarm banner, else route or depth.
     if let title = f.alarmTitle {
       let box = CGRect(x: 20, y: H - 104, width: W - 40, height: 84)
       c.setStrokeColor(red.cgColor)
-      c.setLineWidth(3)
+      c.setLineWidth(bold(3))
       c.stroke(box)
       text(title, at: CGPoint(x: W / 2, y: box.minY + 10), font: labelFont(30), color: red, align: .center)
       text((f.alarmDetail ?? "") + " · TAP TO ACK", at: CGPoint(x: W / 2, y: box.minY + 48),

@@ -50,6 +50,10 @@ final class HeadTracker {
   @ObservationIgnored var predictionLead: Double = 0
 
   private(set) var headTurnDeg: Double?
+  /// Degrees above level (positive = looking up), once "Set looking up" has been done.
+  private(set) var pitchDeg: Double?
+  /// Move things up and down the lens as the head tilts (needs "Set looking up" once per session).
+  var trackPitch = true
   private(set) var status = "Waiting for motion data"
   private(set) var samplesPerSecond: Double = 0
   private(set) var lastSampleAt: Date?
@@ -119,6 +123,17 @@ final class HeadTracker {
 
   func nudge(_ deg: Double) { fineTuneDeg += deg }
 
+  /// Second step after re-centring with the eyes on the horizon: look up at the sky and call this.
+  /// Teaches the app which way the glasses' sensor nods, which Meta doesn't document.
+  @discardableResult
+  func setLookingUp() -> Bool {
+    guard source != .manual else { return false }
+    let ok = math.setLookingUp()
+    pitchDeg = math.pitchDegrees()
+    status = ok ? "Tracking, up and down too" : "Look up further (at least 10°), then try again"
+    return ok
+  }
+
   /// Feed a sample from the glasses (via GlassesController).
   func ingestGlasses(_ sample: HeadSample) {
     guard source == .glasses else { return }
@@ -133,6 +148,7 @@ final class HeadTracker {
     } else {
       headTurnDeg = turn
       updateTurnRate(turn, at: sample.timestampNs)
+      pitchDeg = math.pitchDegrees()
     }
     countRate()
   }

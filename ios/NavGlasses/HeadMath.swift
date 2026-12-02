@@ -58,6 +58,8 @@ struct Vec3: Equatable, Sendable {
   static func + (a: Vec3, b: Vec3) -> Vec3 { Vec3(x: a.x + b.x, y: a.y + b.y, z: a.z + b.z) }
   static func * (a: Vec3, s: Double) -> Vec3 { Vec3(x: a.x * s, y: a.y * s, z: a.z * s) }
   func dot(_ b: Vec3) -> Double { x * b.x + y * b.y + z * b.z }
+  func cross(_ b: Vec3) -> Vec3 { Vec3(x: y * b.z - z * b.y, y: z * b.x - x * b.z, z: x * b.y - y * b.x) }
+  static prefix func - (a: Vec3) -> Vec3 { Vec3(x: -a.x, y: -a.y, z: -a.z) }
 }
 
 struct HeadSample: Sendable {
@@ -87,6 +89,9 @@ struct HeadMath: Sendable {
 
   // Stored as received, so they stay valid if the convention guess changes.
   private var referenceRaw: Quat?
+  /// Orientation while looking up, from setLookingUp(). With the level reference it gives the
+  /// nodding axis, since Meta doesn't document how the sensor sits in the frame.
+  private var lookUpRaw: Quat?
   private var last: (raw: Quat, t: Int64, twist: Double)?
   private(set) var worldUp = Vec3.up
 
@@ -119,6 +124,41 @@ struct HeadMath: Sendable {
   }
 
   mutating func reset() { self = HeadMath() }
+
+  // MARK: Looking up and down (mirrored in ios/tests/test_head_math.py and HeadMath.kt)
+
+  var canTrackPitch: Bool { forwardAxis() != nil }
+
+  /// Second step after calibrate() with the eyes on the horizon: call while looking up.
+  /// Returns false if the head hasn't tilted at least 10° since calibrating.
+  mutating func setLookingUp() -> Bool {
+    guard let ref = referenceRaw, let now = last?.raw else { return false }
+    let u0 = toWorld(ref).conjugate.rotate(worldUp).normalized
+    let u1 = toWorld(now).conjugate.rotate(worldUp).normalized
+    guard u0.dot(u1) <= cos(10 * Double.pi / 180) else { return false }
+    lookUpRaw = now
+    return true
+  }
+
+  /// The head's forward direction in the device frame: level when calibrated, at right angles
+  /// to the nodding axis. Worked out each time, so a later convention change can't stale it.
+  private func forwardAxis() -> Vec3? {
+    guard let ref = referenceRaw, let up = lookUpRaw else { return nil }
+    let u0 = toWorld(ref).conjugate.rotate(worldUp).normalized
+    let u1 = toWorld(up).conjugate.rotate(worldUp).normalized
+    let nod = u0.cross(u1)
+    guard nod.length > 1e-6 else { return nil }
+    var f = nod.normalized.cross(u0).normalized
+    if toWorld(up).rotate(f).dot(worldUp) < 0 { f = -f }  // looking up reads positive
+    return f
+  }
+
+  /// Degrees above the calibrated level (positive = looking up), or nil until set up.
+  func pitchDegrees() -> Double? {
+    guard let f = forwardAxis(), let raw = last?.raw else { return nil }
+    let e = toWorld(raw).rotate(f).dot(worldUp)
+    return asin(max(-1, min(1, e))) * 180 / .pi
+  }
 
   /// Angle (degrees, counter-clockwise about `up`) of the rotation that takes `a` to `b`,
   /// ignoring any tilt. Both quaternions map device -> world.

@@ -73,6 +73,10 @@ struct SettingsView: View {
             get: { model.head.reverseDirection },
             set: { model.head.reverseDirection = $0; model.saveHeadSettings() }
           ))
+          Toggle("Follow looking up and down", isOn: Binding(
+            get: { model.head.trackPitch },
+            set: { model.head.trackPitch = $0; model.saveHeadSettings() }
+          ))
           Toggle("Predict head turns", isOn: Binding(
             get: { model.head.predictTurns },
             set: { model.head.predictTurns = $0; model.saveHeadSettings() }

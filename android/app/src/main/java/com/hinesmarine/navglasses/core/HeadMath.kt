@@ -3,6 +3,8 @@ package com.hinesmarine.navglasses.core
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.acos
+import kotlin.math.asin
+import kotlin.math.cos
 import kotlin.math.atan2
 import kotlin.math.max
 import kotlin.math.min
@@ -54,6 +56,8 @@ data class Vec3(val x: Double, val y: Double, val z: Double) {
   operator fun plus(b: Vec3) = Vec3(x + b.x, y + b.y, z + b.z)
   operator fun times(s: Double) = Vec3(x * s, y * s, z * s)
   fun dot(b: Vec3) = x * b.x + y * b.y + z * b.z
+  fun cross(b: Vec3) = Vec3(y * b.z - z * b.y, z * b.x - x * b.z, x * b.y - y * b.x)
+  operator fun unaryMinus() = Vec3(-x, -y, -z)
 
   companion object {
     val ZERO = Vec3(0.0, 0.0, 0.0)
@@ -84,6 +88,9 @@ class HeadMath {
 
   // Stored as received, so they stay valid if the convention guess changes.
   private var referenceRaw: Quat? = null
+  // Orientation while looking up, from setLookingUp(). With the level reference it gives the
+  // nodding axis, since Meta doesn't document how the sensor sits in the frame.
+  private var lookUpRaw: Quat? = null
   private data class Last(val raw: Quat, val t: Long, val twist: Double)
   private var last: Last? = null
   var worldUp = Vec3.UP; private set
@@ -159,6 +166,44 @@ class HeadMath {
     signEvidence += if (gyroRate * twistRate > 0) 1.0 else -1.0
     if (signEvidence > 20) { autoSign = 1.0; signEvidence = 20.0 }
     if (signEvidence < -20) { autoSign = -1.0; signEvidence = -20.0 }
+  }
+
+  // Looking up and down (mirrored in ios/tests/test_head_math.py and HeadMath.swift)
+
+  val canTrackPitch: Boolean get() = forwardAxis() != null
+
+  /** Second step after calibrate() with the eyes on the horizon: call while looking up.
+   *  Returns false if the head hasn't tilted at least 10° since calibrating. */
+  fun setLookingUp(): Boolean {
+    val ref = referenceRaw ?: return false
+    val now = last?.raw ?: return false
+    val u0 = toWorld(ref).conjugate.rotate(worldUp).normalized
+    val u1 = toWorld(now).conjugate.rotate(worldUp).normalized
+    if (u0.dot(u1) > cos(10 * PI / 180)) return false
+    lookUpRaw = now
+    return true
+  }
+
+  /** The head's forward direction in the device frame: level when calibrated, at right angles
+   *  to the nodding axis. Worked out each time, so a later convention change can't stale it. */
+  private fun forwardAxis(): Vec3? {
+    val ref = referenceRaw ?: return null
+    val up = lookUpRaw ?: return null
+    val u0 = toWorld(ref).conjugate.rotate(worldUp).normalized
+    val u1 = toWorld(up).conjugate.rotate(worldUp).normalized
+    val nod = u0.cross(u1)
+    if (nod.length <= 1e-6) return null
+    var f = nod.normalized.cross(u0).normalized
+    if (toWorld(up).rotate(f).dot(worldUp) < 0) f = -f  // looking up reads positive
+    return f
+  }
+
+  /** Degrees above the calibrated level (positive = looking up), or null until set up. */
+  fun pitchDegrees(): Double? {
+    val f = forwardAxis() ?: return null
+    val raw = last?.raw ?: return null
+    val e = toWorld(raw).rotate(f).dot(worldUp)
+    return asin(e.coerceIn(-1.0, 1.0)) * 180 / PI
   }
 
   companion object {

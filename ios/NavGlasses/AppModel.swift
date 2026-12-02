@@ -93,6 +93,7 @@ final class AppModel {
     hud = s
     head.reverseDirection = d.bool(forKey: "reverseDirection")
     head.predictTurns = d.object(forKey: "predictTurns") as? Bool ?? true
+    head.trackPitch = d.object(forKey: "trackPitch") as? Bool ?? true
     if let src = HeadSource(rawValue: d.string(forKey: "headSource") ?? "") { head.source = src }
 
     head.currentBoatHeading = { [weak self] in self?.snapshot?.referenceHeading }
@@ -116,6 +117,7 @@ final class AppModel {
   func saveHeadSettings() {
     defaults.set(head.reverseDirection, forKey: "reverseDirection")
     defaults.set(head.predictTurns, forKey: "predictTurns")
+    defaults.set(head.trackPitch, forKey: "trackPitch")
     defaults.set(head.source.rawValue, forKey: "headSource")
   }
 
@@ -245,7 +247,11 @@ final class AppModel {
     let gaze = head.gaze(boatHeading: snap?.referenceHeading)
     let userData = useDemoData ? demo.userData : bridge.userData
     recordOwnTrack(snap, userData)
-    var f = HUDBuilder.build(snapshot: snap, gaze: gaze, settings: hud, acknowledged: acknowledged,
+    // Looking up moves the horizon down the lens (and out of view); looking down brings near
+    // water up. Rounded to half a degree so a still head doesn't trigger new pictures.
+    var lensSettings = hud
+    if head.trackPitch, let p = head.pitchDeg { lensSettings.horizonDeg += (p * 2).rounded() / 2 }
+    var f = HUDBuilder.build(snapshot: snap, gaze: gaze, settings: lensSettings, acknowledged: acknowledged,
                              time: ProcessInfo.processInfo.systemUptime,
                              tracks: TrackInput(own: ownTrack, saved: userData?.tracks ?? []))
     if fixedHeadingActive, f.message == nil { f.headingText += " SET" }   // not from a compass

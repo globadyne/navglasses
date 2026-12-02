@@ -121,6 +121,27 @@ fun runCoreChecks(seed: Long = 1): List<Pair<String, Boolean>> {
     check("re-centre at 50, look at 80 reads +30", abs(r - 30) < 0.01, r)
   }
 
+  // 7. Looking up and down: calibrate level, look up 30 and set it (both conventions)
+  for (inverse in listOf(false, true)) {
+    val m = run(sweep(), rnd, inverse = inverse, noise = 0.5).first
+    var t = 1_000_000_000_000L
+    fun feed(c: Double, p: Double, r: Double = 0.0) {
+      val s = sample(c, p, r, 0.0, inverse); m.ingest(HeadSample(t, s.q, s.accel, s.gyro)); t += 33_333_333
+    }
+    feed(0.0, 0.0); m.calibrate()
+    feed(0.0, 30.0)
+    val tag = if (inverse) "inverse" else "normal"
+    check("$tag: looking-up step accepted", m.setLookingUp())
+    feed(0.0, 12.0); val up = m.pitchDegrees()!!
+    check("$tag: up 12 reads +12", abs(up - 12) < 1, up)
+    feed(0.0, -8.0); val down = m.pitchDegrees()!!
+    check("$tag: down 8 reads -8", abs(down + 8) < 1, down)
+    feed(40.0, 12.0); val turned = m.pitchDegrees()!!
+    check("$tag: turned 40 and up 12 reads +12", abs(turned - 12) < 1, turned)
+    feed(0.0, 12.0, 10.0); val rolled = m.pitchDegrees()!!
+    check("$tag: tilted 10 and up 12 reads ~+12", abs(rolled - 12) < 2, rolled)
+  }
+
   // Lens placement and frame building
   val snap = BoatSnapshot(
       own = OwnShip(sog = 6.5, hdg = 100.0),

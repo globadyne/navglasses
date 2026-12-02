@@ -177,6 +177,15 @@ struct ContentView: View {
       if head.fineTuneDeg != 0 {
         Text("Fine tune \(Int(head.fineTuneDeg))°").font(.footnote).foregroundStyle(.secondary)
       }
+      if head.source != .manual {
+        Button { head.setLookingUp() } label: {
+          Label(head.pitchDeg == nil ? "Set looking up" : "Looking up is set (\(Int((head.pitchDeg ?? 0).rounded()))°)",
+                systemImage: "arrow.up.and.down").frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.bordered)
+        Text("To follow your head up and down: look at the horizon and tap Re-center, then look up at the sky and tap Set looking up.")
+          .font(.footnote).foregroundStyle(.secondary)
+      }
     }
   }
 

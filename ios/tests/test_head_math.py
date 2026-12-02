@@ -30,6 +30,7 @@ def vlen(v): return math.sqrt(sum(c*c for c in v))
 def vnorm(v): l = vlen(v); return tuple(c/l for c in v) if l > 0 else (0, 0, 0)
 def vadd(a, b): return tuple(x+y for x, y in zip(a, b))
 def dot(a, b): return sum(x*y for x, y in zip(a, b))
+def cross(a, b): return (a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0])
 
 
 class HeadMath:
@@ -39,6 +40,7 @@ class HeadMath:
         s.evidence = 0.0; s.auto_sign = 1.0
         s.ref_raw = None; s.last = None; s.world_up = (0, 0, 1)
         s.max_turn = 0.0; s.first_raw = None
+        s.lookup_raw = None
 
     def to_world(s, raw): return raw.conj() if s.use_inverse else raw
 
@@ -57,6 +59,37 @@ class HeadMath:
     def calibrate(s):
         s.ref_raw = s.last[0] if s.last else None
         if s.last: s.last = (s.last[0], s.last[1], 0.0)
+
+    # ---- looking up and down (mirrors HeadMath.setLookingUp / pitchDegrees)
+    def set_looking_up(s):
+        """Second step after calibrate() at the horizon: called while looking up. False if the
+        head hasn't tilted at least 10 deg since calibrating."""
+        if s.ref_raw is None or s.last is None: return False
+        u0 = vnorm(s.to_world(s.ref_raw).conj().rotate(s.world_up))
+        u1 = vnorm(s.to_world(s.last[0]).conj().rotate(s.world_up))
+        if dot(u0, u1) > math.cos(math.radians(10)): return False
+        s.lookup_raw = s.last[0]
+        return True
+
+    def forward_axis(s):
+        """The head's forward direction in the device frame: level when calibrated, at right
+        angles to the nodding axis. Worked out each time, so a convention change can't stale it."""
+        if s.ref_raw is None or s.lookup_raw is None: return None
+        u0 = vnorm(s.to_world(s.ref_raw).conj().rotate(s.world_up))
+        u1 = vnorm(s.to_world(s.lookup_raw).conj().rotate(s.world_up))
+        nod = cross(u0, u1)
+        if vlen(nod) < 1e-6: return None
+        f = vnorm(cross(vnorm(nod), u0))
+        if dot(s.to_world(s.lookup_raw).rotate(f), s.world_up) < 0:
+            f = tuple(-c for c in f)          # looking up reads positive
+        return f
+
+    def pitch(s):
+        """Degrees above the calibrated level (positive = looking up), or None."""
+        f = s.forward_axis()
+        if f is None or s.last is None: return None
+        e = dot(s.to_world(s.last[0]).rotate(f), s.world_up)
+        return math.degrees(math.asin(max(-1.0, min(1.0, e))))
 
     @staticmethod
     def twist(a, b, up):
@@ -202,6 +235,38 @@ boat_now = 200.0          # boat swung 40 deg to starboard, head held still in t
 gaze_after = (heading_at_cal + head_turn) % 360
 rel_to_bow = ((gaze_after - boat_now + 540) % 360) - 180
 ok &= check("boat turn: gaze unchanged, now 40 deg to port of bow", gaze_after == gaze_before and rel_to_bow == -40)
+
+
+# 8. Looking up and down: calibrate level, then look up 30 deg and set it.
+def pitch_run(inverse=False):
+    m, _ = run(sweep(), inverse=inverse, noise=0.5)     # learns the convention, calibrated level at 0
+    t = 10**12
+    def feed(c, p, r=0.0):
+        nonlocal t
+        q, a, g = sample(c, p, r, 0, inverse); m.ingest(t, q, a, g); t += 33_333_333
+    feed(0, 0); m.calibrate()
+    feed(0, 30); okset = m.set_looking_up()
+    res = {}
+    for name, (c, p, r) in {"up12": (0, 12, 0), "down8": (0, -8, 0), "turned40_up12": (40, 12, 0),
+                            "rolled10_up12": (0, 12, 10), "behind_up5": (170, 5, 0)}.items():
+        feed(c, p, r); res[name] = m.pitch()
+    return okset, res
+
+for inv in (False, True):
+    okset, res = pitch_run(inv)
+    tag = "inverse" if inv else "normal"
+    ok &= check(f"{tag}: looking-up step accepted", okset)
+    ok &= check(f"{tag}: up 12 reads +12", abs(res["up12"] - 12) < 1, f"{res['up12']:.2f}")
+    ok &= check(f"{tag}: down 8 reads -8", abs(res["down8"] + 8) < 1, f"{res['down8']:.2f}")
+    ok &= check(f"{tag}: turned 40 and up 12 reads +12", abs(res["turned40_up12"] - 12) < 1, f"{res['turned40_up12']:.2f}")
+    ok &= check(f"{tag}: tilted 10 and up 12 reads ~+12", abs(res["rolled10_up12"] - 12) < 2, f"{res['rolled10_up12']:.2f}")
+    ok &= check(f"{tag}: looking astern, up 5 reads +5", abs(res["behind_up5"] - 5) < 1, f"{res['behind_up5']:.2f}")
+
+m = HeadMath(); t = 0
+for c in [0] * 5:
+    q, a, g = sample(c); m.ingest(t, q, a, g); t += 33_333_333
+m.calibrate(); q, a, g = sample(0, 4); m.ingest(t, q, a, g)
+ok &= check("looking-up step refused for a small tilt", not m.set_looking_up() and m.pitch() is None)
 
 
 # ---------------------------------------------------------------- lens placement (HUDModel.place)
