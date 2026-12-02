@@ -96,7 +96,7 @@ struct Mark: Decodable, Sendable {
   var bearing: Double?
   /// TimeZero's id for the mark (UserObjects.tzdb Guid), when it came from the database.
   var id: String?
-  /// TimeZero's colour number (not mapped to a colour yet; 11 = orange).
+  /// TimeZero's colour number (see `MarkIcon.timeZeroColors`; 11 = orange).
   var color: LooseString?
 
   /// Identifies the mark for acknowledging its alarm.

@@ -319,7 +319,8 @@ enum HUDImageRenderer {
       let x = CGFloat(m.x) * W
       if CGFloat(m.y) * H > H + 20 || CGFloat(m.y) * H < 60 { continue }   // off the lens (looking up or down)
       let y = min(max(CGFloat(m.y) * H, 100), f.alarmTitle != nil ? H - 122 : H - 30)   // keep clear of the alarm banner
-      let col = m.alarm ? red : markColor
+      // Alarm red first; else the mark's own TimeZero colour; else the default violet.
+      let col = m.alarm ? red : (m.colorHex.flatMap { color(hex: $0) } ?? markColor)
       if night {
         // Glow: a soft halo on the water, and a blur round the icon, label and line.
         c.saveGState()

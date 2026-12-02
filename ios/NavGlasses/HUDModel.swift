@@ -69,6 +69,12 @@ enum MarkIcon: Sendable {
     "17": .danger,   // skull (seen 2026-11-25)
   ]
 
+  /// TimeZero's numeric `Color` values → lens colour, so a mark looks as it does on the chart.
+  /// Add the rest from the user's test marks (one per colour, named after it).
+  static let timeZeroColors: [String: String] = [
+    "11": "#ffa040",   // orange (seen 2026-11-25)
+  ]
+
   /// Picks a symbol from the mark's GPX symbol, then TimeZero's own icon, then the name's
   /// keywords. TimeZero's icon wins over the name: a skull named "Lobster pots" is a danger.
   static func classify(symbol: String?, icon: String?, name: String?) -> MarkIcon {
@@ -95,6 +101,8 @@ struct HUDMark: Equatable, Sendable {
   var rangeNm: Double
   /// A danger mark the boat is heading for: drawn red.
   var alarm = false
+  /// The mark's TimeZero colour as "#rrggbb", when its colour number is known.
+  var colorHex: String?
 }
 
 /// A danger mark the boat is heading for (see `HUDBuilder.markThreats`).
@@ -481,7 +489,8 @@ enum HUDBuilder {
         marks.append(HUDMark(title: m.name.map { shortName($0) } ?? "MARK",
                              detail: String(format: r < 1 ? "%.2f" : "%.1f", r),
                              icon: MarkIcon.classify(symbol: m.symbol, icon: m.icon?.value, name: m.name),
-                             x: x, y: height(r), rangeNm: r, alarm: alarm))
+                             x: x, y: height(r), rangeNm: r, alarm: alarm,
+                             colorHex: m.color.flatMap { MarkIcon.timeZeroColors[$0.value] }))
       }
       marks.sort { $0.alarm != $1.alarm ? $0.alarm : $0.rangeNm < $1.rangeNm }
       f.marks = Array(marks.prefix(s.maxMarks))
