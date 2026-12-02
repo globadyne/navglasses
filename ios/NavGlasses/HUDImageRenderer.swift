@@ -118,6 +118,15 @@ enum HUDImageRenderer {
       c.addQuadCurve(to: CGPoint(x: x, y: y + 11), control: CGPoint(x: x - 9, y: y + 11))
       c.addQuadCurve(to: CGPoint(x: x + 10, y: y + 2), control: CGPoint(x: x + 9, y: y + 11))
       c.strokePath()
+    case .star:
+      // Five-pointed star, point up.
+      for i in 0..<10 {
+        let r: CGFloat = i % 2 == 0 ? 12 : 5
+        let a = -CGFloat.pi / 2 + CGFloat(i) * .pi / 5
+        let p = CGPoint(x: x + r * cos(a), y: y + r * sin(a))
+        if i == 0 { c.move(to: p) } else { c.addLine(to: p) }
+      }
+      c.closePath(); c.strokePath()
     case .generic:
       c.strokeEllipse(in: CGRect(x: x - 8, y: y - 8, width: 16, height: 16))
     }

@@ -61,20 +61,22 @@ struct HUDItem: Equatable, Sendable {
 
 /// Symbol drawn for a TimeZero mark.
 enum MarkIcon: Sendable {
-  case fish, pots, danger, anchor, generic
+  case fish, pots, danger, anchor, star, generic
 
   /// TimeZero's numeric `Icon` values (UserObjects.tzdb) seen so far. Add the rest from the
   /// user's test marks (one mark per symbol, named after it).
   static let timeZeroIcons: [String: MarkIcon] = [
-    "3": .generic,   // star ("Briddy", 2026-12-02); no star shape drawn yet
+    "3": .star,      // star ("Briddy", 2026-12-02)
     "4": .fish,      // single fish ("Bridge Test Mark", 2026-12-02)
     "17": .danger,   // skull (seen 2026-11-25)
   ]
 
   /// TimeZero's numeric `Color` values → lens colour, so a mark looks as it does on the chart.
-  /// Careful: a red fish and a teal star both had Color 1 (2026-12-02), so 1 isn't a colour by
-  /// itself (unsaved edit, or "the symbol's own colour"). Being checked with the user.
+  /// TimeZero may not save a colour change to its database straight away: a mark changed to teal
+  /// still read 1 (red) until later (2026-12-02). Read new numbers after TimeZero has saved.
   static let timeZeroColors: [String: String] = [
+    "1": "#ff5a4e",    // red ("Bridge Test Mark", 2026-12-02)
+    "4": "#2ee6d6",    // teal ("Briddy", 2026-12-02)
     "11": "#ffa040",   // orange (seen 2026-11-25)
   ]
 
