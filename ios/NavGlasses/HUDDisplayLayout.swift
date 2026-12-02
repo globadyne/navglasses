@@ -25,9 +25,13 @@ enum LensMode: String, CaseIterable, Identifiable, Sendable {
 
 enum HUDDisplayLayout {
   static func picture(_ image: UIImage, onTap: @escaping @Sendable () -> Void) -> FlexBox {
-    FlexBox(direction: .column) {
+    // No padding and stretched both ways, so the picture takes all the room the glasses give it.
+    FlexBox(direction: .column, alignment: .center, crossAlignment: .stretch) {
       Image(image: image, sizePreset: .fill, cornerRadius: .none)
+        .flexGrow(1)
+        .alignSelf(.stretch)
     }
+    .padding(0)
     .onTap(onTap)
   }
 

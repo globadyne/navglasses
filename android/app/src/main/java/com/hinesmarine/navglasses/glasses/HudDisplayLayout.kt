@@ -25,8 +25,11 @@ enum class LensMode(val label: String) { PICTURE("Picture"), TEXT("Text") }
  */
 object HudDisplayLayout {
   fun ContentScope.picture(image: Bitmap, onTap: () -> Unit) {
-    flexBox(direction = Direction.COLUMN, onClick = onTap) {
-      image(bitmap = image, sizePreset = ImageSize.FILL, cornerRadius = CornerRadius.NONE)
+    // No padding and stretched both ways, so the picture takes all the room the glasses give it.
+    flexBox(direction = Direction.COLUMN, alignment = Alignment.CENTER, crossAlignment = Alignment.STRETCH,
+        padding = 0, onClick = onTap) {
+      image(bitmap = image, sizePreset = ImageSize.FILL, cornerRadius = CornerRadius.NONE,
+          flexGrow = 1f, alignSelf = Alignment.STRETCH)
     }
   }
 
