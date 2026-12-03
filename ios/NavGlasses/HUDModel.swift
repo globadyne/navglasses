@@ -499,7 +499,8 @@ enum HUDBuilder {
         marks.append(HUDMark(title: m.name.map { shortName($0) } ?? "MARK",
                              detail: String(format: r < 1 ? "%.2f" : "%.1f", r),
                              icon: MarkIcon.classify(symbol: m.symbol, icon: m.icon?.value, name: m.name),
-                             x: x, y: height(r), rangeNm: r, alarm: alarm,
+                             // A mark closer than ~20 m would sit below the lens: keep it at the bottom.
+                             x: x, y: height(max(r, 0.011)), rangeNm: r, alarm: alarm,
                              colorHex: m.color.flatMap { MarkIcon.timeZeroColors[$0.value] }))
       }
       marks.sort { $0.alarm != $1.alarm ? $0.alarm : $0.rangeNm < $1.rangeNm }
@@ -536,6 +537,13 @@ enum HUDBuilder {
     if let route = snap.route, let b = route.bearing, let wp = route.toWp {
       let rel = Geo.wrap180(b - gaze)
       if abs(rel) > half { f.edges.append(EdgeCue(label: shortName(wp), turnDeg: Int(rel.rounded()), severity: .normal)) }
+    }
+    // The nearest mark in range, when none is in view: say which way to turn for it.
+    if s.showMarks, f.marks.isEmpty,
+       let m = (snap.marks ?? []).filter({ ($0.rangeNm ?? .infinity) <= s.markRangeNm && $0.bearing != nil })
+                                 .min(by: { $0.rangeNm! < $1.rangeNm! }) {
+      let rel = Geo.wrap180(m.bearing! - gaze)
+      f.edges.append(EdgeCue(label: shortName(m.name ?? "MARK"), turnDeg: Int(rel.rounded()), severity: .normal))
     }
     f.edges = Array(f.edges.prefix(3))
     return f
