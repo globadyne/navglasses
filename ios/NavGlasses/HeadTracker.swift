@@ -48,6 +48,9 @@ final class HeadTracker {
   var predictTurns = true
   /// How far ahead to predict, seconds. AppModel sets it from the measured time to send a picture.
   @ObservationIgnored var predictionLead: Double = 0
+  /// Added to the measured send time: the motion sample's own trip from the glasses, the wait
+  /// for the next frame and the lens drawing it aren't in that measurement. Milliseconds.
+  var extraLeadMs: Double = 120
 
   private(set) var headTurnDeg: Double?
   /// Degrees above level (positive = looking up), once "Set looking up" has been done.
@@ -89,8 +92,8 @@ final class HeadTracker {
       var ahead = turn
       if predictTurns, let at = lastSampleAt, Date().timeIntervalSince(at) < 0.25 {
         // Lead the turn by the send delay, capped so a jerk of the head can't throw labels far off.
-        let lead = min(max(predictionLead, 0), 0.3)
-        ahead += max(-25, min(25, turnRateDps * lead))
+        let lead = min(max(predictionLead, 0) + extraLeadMs / 1000, 0.45)
+        ahead += max(-35, min(35, turnRateDps * lead))
       }
       let signed = reverseDirection ? -ahead : ahead
       return Geo.wrap360(base + signed + fineTuneDeg)

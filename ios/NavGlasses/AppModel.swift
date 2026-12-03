@@ -93,6 +93,7 @@ final class AppModel {
     hud = s
     head.reverseDirection = d.bool(forKey: "reverseDirection")
     head.predictTurns = d.object(forKey: "predictTurns") as? Bool ?? true
+    if let v = d.object(forKey: "extraLeadMs") as? Double { head.extraLeadMs = v }
     head.trackPitch = d.object(forKey: "trackPitch") as? Bool ?? true
     if let src = HeadSource(rawValue: d.string(forKey: "headSource") ?? "") { head.source = src }
 
@@ -117,6 +118,7 @@ final class AppModel {
   func saveHeadSettings() {
     defaults.set(head.reverseDirection, forKey: "reverseDirection")
     defaults.set(head.predictTurns, forKey: "predictTurns")
+    defaults.set(head.extraLeadMs, forKey: "extraLeadMs")
     defaults.set(head.trackPitch, forKey: "trackPitch")
     defaults.set(head.source.rawValue, forKey: "headSource")
   }
