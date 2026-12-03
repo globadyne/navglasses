@@ -61,13 +61,15 @@ struct HUDItem: Equatable, Sendable {
 
 /// Symbol drawn for a TimeZero mark.
 enum MarkIcon: Sendable {
-  case fish, pots, danger, anchor, star, generic
+  case fish, pots, crab, danger, anchor, star, generic
 
   /// TimeZero's numeric `Icon` values (UserObjects.tzdb) seen so far. Add the rest from the
   /// user's test marks (one mark per symbol, named after it).
   static let timeZeroIcons: [String: MarkIcon] = [
     "3": .star,      // star ("Briddy", 2026-12-02)
-    "4": .fish,      // single fish ("Bridge Test Mark", 2026-12-02)
+    "4": .fish,      // single fish ("Bridge Test Mark", "Teal", 2026-12-02/03)
+    "9": .crab,      // crab ("Green", 2026-12-03)
+    "13": .anchor,   // anchor ("Pink", 2026-12-03)
     "17": .danger,   // skull (seen 2026-11-25)
   ]
 
@@ -76,7 +78,9 @@ enum MarkIcon: Sendable {
   /// still read 1 (red) until later (2026-12-02). Read new numbers after TimeZero has saved.
   static let timeZeroColors: [String: String] = [
     "1": "#ff5a4e",    // red ("Bridge Test Mark", 2026-12-02)
-    "4": "#2ee6d6",    // teal ("Briddy", 2026-12-02)
+    "2": "#4fe060",    // green ("Green", 2026-12-03)
+    "4": "#2ee6d6",    // teal ("Briddy", "Teal", 2026-12-02/03)
+    "5": "#ff7fd0",    // pink ("Pink", 2026-12-03)
     "11": "#ffa040",   // orange (seen 2026-11-25)
   ]
 
@@ -87,7 +91,8 @@ enum MarkIcon: Sendable {
     for text in [symbol, icon, name] {
       guard let t = text?.lowercased(), !t.isEmpty else { continue }
       if ["fish"].contains(where: t.contains) { return .fish }
-      if ["pot", "trap", "lobster", "crab", "buoy line"].contains(where: t.contains) { return .pots }
+      if ["crab"].contains(where: t.contains) { return .crab }
+      if ["pot", "trap", "lobster", "buoy line"].contains(where: t.contains) { return .pots }
       if ["danger", "hazard", "shoal", "rock", "wreck", "obstruct", "reef", "ledge"].contains(where: t.contains) { return .danger }
       if ["anchor"].contains(where: t.contains) { return .anchor }
     }

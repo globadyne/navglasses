@@ -115,6 +115,19 @@ enum HUDImageRenderer {
       c.move(to: CGPoint(x: x, y: y - 4)); c.addLine(to: CGPoint(x: x, y: y - 18)); c.strokePath()
       c.move(to: CGPoint(x: x, y: y - 18)); c.addLine(to: CGPoint(x: x + 10, y: y - 14))
       c.addLine(to: CGPoint(x: x, y: y - 10)); c.closePath(); c.fillPath()
+    case .crab:
+      // Solid shell, two claws up front, three legs each side.
+      c.fillEllipse(in: CGRect(x: x - 9, y: y - 6, width: 18, height: 12))
+      for sx in [-1.0, 1.0] as [CGFloat] {
+        c.move(to: CGPoint(x: x + sx * 6, y: y - 5)); c.addLine(to: CGPoint(x: x + sx * 10, y: y - 12))
+        c.strokePath()
+        c.fillEllipse(in: CGRect(x: x + sx * 11 - 4, y: y - 17, width: 8, height: 7))
+        for k in 0..<3 {
+          let ly = y - 1 + CGFloat(k) * 3.5
+          c.move(to: CGPoint(x: x + sx * 8, y: ly)); c.addLine(to: CGPoint(x: x + sx * 14, y: ly + 3))
+        }
+        c.strokePath()
+      }
     case .danger:
       c.strokeEllipse(in: CGRect(x: x - 11, y: y - 11, width: 22, height: 22))
       c.move(to: CGPoint(x: x - 6, y: y - 6)); c.addLine(to: CGPoint(x: x + 6, y: y + 6))
