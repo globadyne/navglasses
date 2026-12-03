@@ -91,16 +91,25 @@ enum HUDImageRenderer {
   }
 
   /// Mark icons, same shapes as `markIcon` in hud-demo.html. `p` is where the mark sits on the water.
+  /// Icons are drawn this much bigger than their shapes below: at the 400 px picture size a
+  /// 22 px fish shrank to a blob the wearer read as a triangle (2026-12-03).
+  static let markIconScale: CGFloat = 1.8
+
   private static func drawMarkIcon(_ icon: MarkIcon, at p: CGPoint, color: UIColor, in c: CGContext) {
-    let x = p.x, y = p.y
+    c.saveGState(); defer { c.restoreGState() }
+    c.translateBy(x: p.x, y: p.y); c.scaleBy(x: markIconScale, y: markIconScale)
+    let x: CGFloat = 0, y: CGFloat = 0
     c.setStrokeColor(color.cgColor)
     c.setFillColor(color.cgColor)
-    c.setLineWidth(bold(2.5))
+    c.setLineWidth(bold(2.5) / markIconScale * 1.3)
     switch icon {
     case .fish:
-      c.strokeEllipse(in: CGRect(x: x - 13, y: y - 6, width: 22, height: 12))
-      c.move(to: CGPoint(x: x + 8, y: y)); c.addLine(to: CGPoint(x: x + 16, y: y - 6))
-      c.addLine(to: CGPoint(x: x + 16, y: y + 6)); c.closePath(); c.strokePath()
+      // Solid body and tail with a dark eye: reads as a fish, not a triangle, on the lens.
+      c.fillEllipse(in: CGRect(x: x - 13, y: y - 6, width: 22, height: 12))
+      c.move(to: CGPoint(x: x + 6, y: y)); c.addLine(to: CGPoint(x: x + 16, y: y - 7))
+      c.addLine(to: CGPoint(x: x + 16, y: y + 7)); c.closePath(); c.fillPath()
+      c.setFillColor(UIColor.black.cgColor)
+      c.fillEllipse(in: CGRect(x: x - 9, y: y - 2.5, width: 3.5, height: 3.5))
     case .pots:
       c.strokeEllipse(in: CGRect(x: x - 6, y: y - 4, width: 12, height: 12))
       c.move(to: CGPoint(x: x, y: y - 4)); c.addLine(to: CGPoint(x: x, y: y - 18)); c.strokePath()
@@ -126,7 +135,7 @@ enum HUDImageRenderer {
         let p = CGPoint(x: x + r * cos(a), y: y + r * sin(a))
         if i == 0 { c.move(to: p) } else { c.addLine(to: p) }
       }
-      c.closePath(); c.strokePath()
+      c.closePath(); c.fillPath()
     case .generic:
       c.strokeEllipse(in: CGRect(x: x - 8, y: y - 8, width: 16, height: 16))
     }
@@ -344,11 +353,12 @@ enum HUDImageRenderer {
       drawMarkIcon(m.icon, at: CGPoint(x: x, y: y), color: col, in: c)
       let label = "\(m.title) \(m.detail)"
       let w = textWidth(label, labelFont(21)) + 12
-      let box = settle(CGRect(x: min(max(x - w / 2, 4), W - 4 - w), y: y - 48, width: w, height: 26),
-                       step: 30, below: y + 16)
+      let reach = 13 * markIconScale   // how far the icon reaches above and below the water point
+      let box = settle(CGRect(x: min(max(x - w / 2, 4), W - 4 - w), y: y - reach - 34, width: w, height: 26),
+                       step: 30, below: y + reach + 4)
       placed.append(box)
-      if box.minY > y { leader(x, from: y + 12, to: box.minY, col, width: 1.2) }
-      else { leader(x, from: box.maxY, to: y - 22, col, width: 1.2) }
+      if box.minY > y { leader(x, from: y + reach, to: box.minY, col, width: 1.2) }
+      else { leader(x, from: box.maxY, to: y - reach - 2, col, width: 1.2) }
       text(label, at: CGPoint(x: x, y: box.minY), font: labelFont(21), color: col, align: .center)
     }
 
