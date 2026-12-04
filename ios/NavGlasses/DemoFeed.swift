@@ -27,7 +27,7 @@ struct DemoFeed {
   private var nextWp = 1
   /// Saved and recorded tracks, as the bridge serves them at /userdata.json.
   private(set) var userData = UserData()
-  private struct DemoMark { var name: String; var icon: String; var lat: Double; var lon: Double }
+  private struct DemoMark { var name: String; var icon: String; var color: String? = nil; var lat: Double; var lon: Double }
   private var marks: [DemoMark] = []
 
   init() { reset() }
@@ -91,13 +91,18 @@ struct DemoFeed {
       }
     }
     userData = UserData(version: now, tracks: [SavedTrack(name: "Saturday sail", points: saved)], ownTrack: trail)
-    // TimeZero marks, as in hud-demo.html.
+    // TimeZero marks: one of each symbol the lens draws, with TimeZero's own icon and colour
+    // numbers (MarkIcon.timeZeroIcons / timeZeroColors), so a shop demo shows every look.
+    // Most sit ahead of the starting bow (160°); the lens shows the nearest 5 at once.
     let pots = place(149, 0.55), shoal = place(176, 1.45), anchorage = place(305, 0.7)
+    let crab = place(138, 0.35), meet = place(184, 0.45)
     marks = [
-      DemoMark(name: "Fishing spot", icon: "fish", lat: 44.6010, lon: -63.5415),
-      DemoMark(name: "Lobster pots", icon: "pots", lat: pots.0, lon: pots.1),
-      DemoMark(name: "Shoal 2.1 m", icon: "danger", lat: shoal.0, lon: shoal.1),
-      DemoMark(name: "Anchorage", icon: "anchor", lat: anchorage.0, lon: anchorage.1),
+      DemoMark(name: "Fishing spot", icon: "4", color: "1", lat: 44.6010, lon: -63.5415),         // red fish
+      DemoMark(name: "Crab grounds", icon: "9", color: "2", lat: crab.0, lon: crab.1),             // green crab
+      DemoMark(name: "Lobster pots", icon: "pots", color: "11", lat: pots.0, lon: pots.1),         // orange pots
+      DemoMark(name: "Meeting point", icon: "3", color: "4", lat: meet.0, lon: meet.1),            // teal star
+      DemoMark(name: "Shoal 2.1 m", icon: "17", lat: shoal.0, lon: shoal.1),                       // skull: danger
+      DemoMark(name: "Anchorage", icon: "13", color: "5", lat: anchorage.0, lon: anchorage.1),     // pink anchor
     ]
   }
 
@@ -161,7 +166,8 @@ struct DemoFeed {
     snap.route = routeInfo()
     snap.marks = marks.map { m in
       let (r, b) = Geo.rangeBearing(fromLat: ownLat, fromLon: ownLon, toLat: m.lat, toLon: m.lon)
-      return Mark(name: m.name, icon: LooseString(stringLiteral: m.icon), lat: m.lat, lon: m.lon, rangeNm: r, bearing: b)
+      return Mark(name: m.name, icon: LooseString(stringLiteral: m.icon), lat: m.lat, lon: m.lon, rangeNm: r, bearing: b,
+                  color: m.color.map { LooseString(stringLiteral: $0) })
     }
     return snap
   }
