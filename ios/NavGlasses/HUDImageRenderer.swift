@@ -246,6 +246,10 @@ enum HUDImageRenderer {
       case .saved:
         c.setStrokeColor(UIColor(red: 0.43, green: 0.77, blue: 1.0, alpha: 1).cgColor)
         c.setLineWidth(bold(2.5)); c.setLineDash(phase: 0, lengths: [3, 7])
+      case .trail:
+        // Round dots, like a radar's target trail, in the ship's label colour.
+        c.setStrokeColor((t.colorHex.flatMap { color(hex: $0) } ?? hud).cgColor)
+        c.setLineWidth(bold(4)); c.setLineDash(phase: 0, lengths: [0.1, 10])
       }
       c.strokePath()
       c.setLineDash(phase: 0, lengths: []); c.setLineCap(.butt); c.setLineJoin(.miter)
@@ -339,6 +343,11 @@ enum HUDImageRenderer {
       let box = settle(CGRect(x: min(max(x - w / 2, 0), W - w), y: top - 64, width: w, height: 58),
                        step: 60, below: y + 18)
       placed.append(box)
+      if item.selected {
+        // A selected ship's label is boxed, so it stands out from the others.
+        c.setStrokeColor(col.cgColor); c.setLineWidth(bold(2))
+        c.addPath(UIBezierPath(roundedRect: box.insetBy(dx: -3, dy: -3), cornerRadius: 6).cgPath); c.strokePath()
+      }
       if box.minY > y { leader(x, from: y + 6, to: box.minY, col, width: 1.5) }
       else { leader(x, from: box.maxY, to: top - 4, col, width: 1.5) }
       text(item.title, at: CGPoint(x: x, y: box.minY), font: labelFont(28), color: col, align: .center)

@@ -57,6 +57,10 @@ struct HUDItem: Equatable, Sendable {
   var isNextWaypoint: Bool = false
   /// Where a vessel came from: "AIS", "ARPA" (radar), "ONLINE" (internet AIS) or nil.
   var source: String? = nil
+  /// The target's key (`Target.key`), so a label can be picked out from the lens.
+  var key: String? = nil
+  /// Picked out by the wearer: boxed, always labelled, and its trail drawn.
+  var selected = false
 }
 
 /// Symbol drawn for a TimeZero mark.
@@ -174,6 +178,21 @@ enum TrackStyle: Sendable {
   case own
   /// A saved track (GPX from TimeZero): blue, dotted.
   case saved
+  /// Where a target ship has been: dots in its label colour.
+  case trail
+}
+
+/// Which ships get a trail of where they've been.
+enum TrailMode: String, CaseIterable, Sendable {
+  case off, selected, arpa, all
+  var label: String {
+    switch self {
+    case .off: "Off"
+    case .selected: "Selected ships"
+    case .arpa: "Selected and ARPA"
+    case .all: "All ships"
+    }
+  }
 }
 
 /// A track lying on the water, as unbroken runs of lens points (a run ends where the
@@ -181,12 +200,16 @@ enum TrackStyle: Sendable {
 struct HUDTrack: Equatable, Sendable {
   var style: TrackStyle
   var runs: [[LensPoint]]
+  /// Line colour as "#rrggbb" (trails); nil uses the style's own colour.
+  var colorHex: String? = nil
 }
 
 /// Tracks handed to `HUDBuilder.build`.
 struct TrackInput: Sendable {
   var own: [TrackPoint] = []
   var saved: [SavedTrack] = []
+  /// Recent positions of each target, by `Target.key`, oldest first.
+  var targetTrails: [String: [TrackPoint]] = [:]
 }
 
 /// Projects points on the water onto the lens: across by bearing from where the wearer
@@ -283,6 +306,9 @@ struct HUDSettings: Equatable, Sendable {
   var showTracks: Bool = true
   /// Leave out track points further away than this.
   var trackRangeNm: Double = 6
+  /// Which ships show where they've been, and for how long.
+  var targetTrails: TrailMode = .selected
+  var trailMinutes: Double = 6
   /// Target sources to leave out: "AIS", "ARPA". Collision alarms follow the same choice.
   var hiddenSources: Set<String> = []
   /// Label colour per target source, as "#rrggbb". Alarms override it with amber or red.
@@ -377,6 +403,7 @@ enum HUDBuilder {
     gaze: Double?,
     settings s: HUDSettings,
     acknowledged: Set<String> = [],
+    selected: Set<String> = [],
     time: Double = 0,
     tracks: TrackInput = TrackInput()
   ) -> HUDFrame {
@@ -464,6 +491,20 @@ enum HUDBuilder {
       }
       if let h = trackLayer(tracks.own, style: .own, lens: lens, rangeNm: s.trackRangeNm) { f.tracks.append(h) }
     }
+    // Target trails: selected ships, plus ARPA or all ships when chosen. Each ends at the ship.
+    if s.targetTrails != .off, let lat = own.lat, let lon = own.lon {
+      let lens = LensProjector(lat: lat, lon: lon, gaze: gaze, settings: s)
+      for t in allTargets where t.isVessel {
+        let wanted = selected.contains(t.key) || s.targetTrails == .all
+          || (s.targetTrails == .arpa && sourceKey(t) == "ARPA")
+        guard wanted, var pts = tracks.targetTrails[t.key], !pts.isEmpty else { continue }
+        if let p = targetPosition(t, ownLat: lat, ownLon: lon) { pts.append(TrackPoint(lat: p.lat, lon: p.lon)) }
+        if var h = trackLayer(pts, style: .trail, lens: lens, rangeNm: max(s.trackRangeNm, 6)) {
+          h.colorHex = s.sourceColors[sourceKey(t)]
+          f.tracks.append(h)
+        }
+      }
+    }
 
     for t in allTargets {
       guard let x = place(t.bearing), let r = t.rangeNm else { continue }
@@ -475,6 +516,8 @@ enum HUDBuilder {
         } else {
           let sog = t.sog.map { String(format: " · %.0f KN", $0) } ?? ""
           var d = String(format: "%.1f NM", r) + sog
+          // A selected ship also says which way it's heading.
+          if selected.contains(t.key), let cog = t.cog, (t.sog ?? 0) >= 0.5 { d += " · \(Geo.threeDigits(cog))°" }
           // Always say how old internet AIS is.
           if sourceKey(t) == "ONLINE" {
             d += t.ageS.map { $0 < 60 ? " · <1 MIN OLD" : " · \(Int(($0 / 60).rounded())) MIN OLD" } ?? " · ONLINE"
@@ -482,7 +525,8 @@ enum HUDBuilder {
           detail = d
         }
         candidates.append(HUDItem(kind: .vessel, title: displayName(t), detail: detail, x: x, y: height(r),
-                                  rangeNm: r, severity: sev, source: sourceKey(t)))
+                                  rangeNm: r, severity: sev, source: sourceKey(t),
+                                  key: t.key, selected: selected.contains(t.key)))
       } else {
         candidates.append(HUDItem(kind: .aton, title: shortName(t.name), detail: String(format: "%.1f NM", r),
                                   x: x, y: height(r), rangeNm: r, severity: .normal))
@@ -516,6 +560,7 @@ enum HUDBuilder {
     // Most important first: alarms, then the next waypoint, then nearest.
     candidates.sort {
       if $0.severity != $1.severity { return $0.severity > $1.severity }
+      if $0.selected != $1.selected { return $0.selected }
       if $0.isNextWaypoint != $1.isNextWaypoint { return $0.isNextWaypoint }
       return $0.rangeNm < $1.rangeNm
     }
@@ -661,6 +706,14 @@ enum HUDBuilder {
     if s == "ARPA" { return "ARPA" }
     if s.hasPrefix("ONLINE") { return "ONLINE" }
     return "AIS"
+  }
+
+  /// Where a target is: its own position, else worked out from its range and bearing.
+  static func targetPosition(_ t: Target, ownLat: Double, ownLon: Double) -> (lat: Double, lon: Double)? {
+    if let lat = t.lat, let lon = t.lon { return (lat, lon) }
+    guard let r = t.rangeNm, let b = t.bearing else { return nil }
+    let a = b * .pi / 180
+    return (ownLat + r * cos(a) / 60, ownLon + r * sin(a) / (60 * cos(ownLat * .pi / 180)))
   }
 
   static func displayName(_ t: Target) -> String {

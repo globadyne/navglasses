@@ -166,6 +166,19 @@ struct SettingsView: View {
           Text("Where this boat has been (amber) and saved tracks exported from TimeZero as GPX (blue, dotted), lying on the water. Picture mode only.")
         }
 
+        Section {
+          Picker("Trails", selection: $model.hud.targetTrails) {
+            ForEach(TrailMode.allCases, id: \.self) { Text($0.label).tag($0) }
+          }
+          Stepper("Last \(model.hud.trailMinutes, specifier: "%.0f") minutes",
+                  value: $model.hud.trailMinutes, in: 2...20, step: 1)
+            .disabled(model.hud.targetTrails == .off)
+        } header: {
+          Text("Target trails")
+        } footer: {
+          Text("Dots on the water where a ship has been, in its label colour, like TimeZero's target trails. Select a ship by looking at it and swiping up on the glasses (or Select ship ahead on the main screen). Trails build up while the app runs. Picture mode only.")
+        }
+
         Section("TimeZero marks") {
           Toggle("Show marks", isOn: $model.hud.showMarks)
           Stepper("Within \(model.hud.markRangeNm, specifier: "%.0f") nm",

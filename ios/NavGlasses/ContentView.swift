@@ -177,6 +177,17 @@ struct ContentView: View {
         Button { model.head.nudge(2) } label: { Image(systemName: "chevron.right") }
           .buttonStyle(.bordered).accessibilityLabel("Fine tune 2 degrees to starboard")
       }
+      HStack {
+        Button { model.selectTargetAhead() } label: {
+          Label("Select ship ahead", systemImage: "target").frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.bordered)
+        if !model.selectedTargets.isEmpty {
+          Button("Clear \(model.selectedTargets.count)") { model.clearSelection() }.buttonStyle(.bordered)
+        }
+      }
+      Text("Picks the ship labelled nearest the middle of the lens: its label is boxed and its trail drawn. On the glasses, swipe up to select and swipe down to clear.")
+        .font(.footnote).foregroundStyle(.secondary)
       if head.fineTuneDeg != 0 {
         Text("Fine tune \(Int(head.fineTuneDeg))°").font(.footnote).foregroundStyle(.secondary)
       }

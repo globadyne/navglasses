@@ -25,7 +25,7 @@ import UIKit
 
 /// What the wearer did with a gesture.
 enum GlassesGesture: Sendable {
-  case recenter, nudgeLeft, nudgeRight, acknowledge
+  case recenter, nudgeLeft, nudgeRight, acknowledge, selectAhead
 }
 
 @Observable
@@ -317,7 +317,8 @@ final class GlassesController {
                 switch direction {
                 case .left: self.onGesture?(.nudgeLeft)
                 case .right: self.onGesture?(.nudgeRight)
-                case .up, .down: self.onGesture?(.acknowledge)
+                case .up: self.onGesture?(.selectAhead)
+                case .down: self.onGesture?(.acknowledge)
                 }
               case .back, .capture, .drag:
                 break

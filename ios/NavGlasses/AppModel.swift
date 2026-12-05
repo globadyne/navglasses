@@ -44,6 +44,8 @@ final class AppModel {
   private(set) var frame: HUDFrame = .waiting
   private(set) var preview: UIImage?
   private(set) var acknowledged: Set<String> = []
+  /// Ships the wearer has picked out (by `Target.key`): boxed, always labelled, trail drawn.
+  private(set) var selectedTargets: Set<String> = []
 
   @ObservationIgnored private var demo = DemoFeed()
   @ObservationIgnored private var loop: Task<Void, Never>?
@@ -56,6 +58,10 @@ final class AppModel {
   /// This boat's track: the bridge's recording (or the demo's), extended as the boat moves.
   @ObservationIgnored private var ownTrack: [TrackPoint] = []
   @ObservationIgnored private var ownTrackSeed = ""
+  /// Recent positions of every target, recorded as data arrives, so a ship selected now
+  /// shows where it has already been.
+  @ObservationIgnored private var targetTrails: [String: [TrackPoint]] = [:]
+  @ObservationIgnored private var trailsFromDemo = false
 
   /// Call after `Wearables.configure()`.
   init() {
@@ -85,6 +91,8 @@ final class AppModel {
     if let v = d.object(forKey: "animateRoute") as? Bool { s.animateRoute = v }
     if let v = d.object(forKey: "showTracks") as? Bool { s.showTracks = v }
     if let v = d.object(forKey: "trackRangeNm") as? Double { s.trackRangeNm = v }
+    if let v = TrailMode(rawValue: d.string(forKey: "targetTrails") ?? "") { s.targetTrails = v }
+    if let v = d.object(forKey: "trailMinutes") as? Double { s.trailMinutes = v }
     if let v = d.stringArray(forKey: "hiddenSources") { s.hiddenSources = Set(v) }
     if let v = LensLook(rawValue: d.string(forKey: "lensLook") ?? "") { s.lensLook = v }
     if let v = d.object(forKey: "lookAtSunset") as? Bool { s.lookAtSunset = v }
@@ -145,6 +153,8 @@ final class AppModel {
     defaults.set(hud.animateRoute, forKey: "animateRoute")
     defaults.set(hud.showTracks, forKey: "showTracks")
     defaults.set(hud.trackRangeNm, forKey: "trackRangeNm")
+    defaults.set(hud.targetTrails.rawValue, forKey: "targetTrails")
+    defaults.set(hud.trailMinutes, forKey: "trailMinutes")
     defaults.set(Array(hud.hiddenSources), forKey: "hiddenSources")
     defaults.set(hud.sourceColors, forKey: "sourceColors")
     defaults.set(hud.lensLook.rawValue, forKey: "lensLook")
@@ -178,10 +188,53 @@ final class AppModel {
     case .recenter:
       // A tap while an alarm is showing acknowledges it; otherwise it re-centres.
       if frame.alarmTitle != nil { acknowledgeAlarm() } else { head.recenter() }
-    case .acknowledge: acknowledgeAlarm()
+    case .acknowledge:
+      // Swipe down: silence an alarm; with none showing, clear the selected ships.
+      if frame.alarmTitle != nil { acknowledgeAlarm() } else { clearSelection() }
+    case .selectAhead: selectTargetAhead()
     case .nudgeLeft: head.nudge(-2)
     case .nudgeRight: head.nudge(2)
     }
+  }
+
+  /// Picks out the ship labelled nearest the middle of the lens, or lets it go if already picked.
+  func selectTargetAhead() {
+    guard let item = frame.items.filter({ $0.kind == .vessel && $0.key != nil })
+      .min(by: { abs($0.x - 0.5) < abs($1.x - 0.5) }), let key = item.key else { return }
+    if selectedTargets.contains(key) { selectedTargets.remove(key) } else { selectedTargets.insert(key) }
+  }
+
+  func clearSelection() { selectedTargets = [] }
+
+  /// Adds each ship's position to its trail every 15 s (or after 50 m), keeping `trailMinutes`.
+  private func recordTargetTrails(_ snap: BoatSnapshot?) {
+    guard let snap, let lat = snap.own?.lat, let lon = snap.own?.lon else { return }
+    if trailsFromDemo != useDemoData { targetTrails = [:]; trailsFromDemo = useDemoData }   // don't mix the two
+    let now = Date().timeIntervalSince1970
+    let keep = max(1, hud.trailMinutes) * 60
+    var seen = Set<String>()
+    for t in snap.targets ?? [] where t.isVessel {
+      guard let p = HUDBuilder.targetPosition(t, ownLat: lat, ownLon: lon) else { continue }
+      seen.insert(t.key)
+      var pts = targetTrails[t.key] ?? []
+      if pts.isEmpty, useDemoData, let sog = t.sog, let cog = t.cog, sog >= 0.5 {
+        // Demo only: start with where the ship would have been, so trails show straight away.
+        let a = cog * .pi / 180
+        pts = stride(from: keep, to: 0, by: -15).map { s in
+          let d = sog * s / 3600
+          return TrackPoint(lat: p.lat - d * cos(a) / 60, lon: p.lon - d * sin(a) / (60 * cos(p.lat * .pi / 180)), t: now - s)
+        }
+      }
+      if let last = pts.last {
+        let (moved, _) = Geo.rangeBearing(fromLat: last.lat, fromLon: last.lon, toLat: p.lat, toLon: p.lon)
+        if now - (last.t ?? 0) < 15 && moved < 0.027 { targetTrails[t.key] = pts; continue }
+      }
+      pts.append(TrackPoint(lat: p.lat, lon: p.lon, t: now))
+      pts.removeAll { now - ($0.t ?? now) > keep }
+      targetTrails[t.key] = pts
+    }
+    // Ships not heard for the whole trail time are forgotten.
+    targetTrails = targetTrails.filter { seen.contains($0.key) || now - ($0.value.last?.t ?? 0) < keep }
   }
 
   /// Silences the current alarm for 2 minutes (it comes back if the situation persists).
@@ -249,13 +302,14 @@ final class AppModel {
     let gaze = head.gaze(boatHeading: snap?.referenceHeading)
     let userData = useDemoData ? demo.userData : bridge.userData
     recordOwnTrack(snap, userData)
+    recordTargetTrails(snap)
     // Looking up moves the horizon down the lens (and out of view); looking down brings near
     // water up. Rounded to half a degree so a still head doesn't trigger new pictures.
     var lensSettings = hud
     if head.trackPitch, let p = head.pitchDeg { lensSettings.horizonDeg += (p * 2).rounded() / 2 }
     var f = HUDBuilder.build(snapshot: snap, gaze: gaze, settings: lensSettings, acknowledged: acknowledged,
-                             time: ProcessInfo.processInfo.systemUptime,
-                             tracks: TrackInput(own: ownTrack, saved: userData?.tracks ?? []))
+                             selected: selectedTargets, time: ProcessInfo.processInfo.systemUptime,
+                             tracks: TrackInput(own: ownTrack, saved: userData?.tracks ?? [], targetTrails: targetTrails))
     if fixedHeadingActive, f.message == nil { f.headingText += " SET" }   // not from a compass
     f.look = look(at: snap)
     f.boost = hud.daylightBoost && f.look == .day
