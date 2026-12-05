@@ -25,6 +25,8 @@ final class AppModel {
   /// Size of the picture sent to the glasses: 1 = 600 px (sharpest), smaller sends faster.
   var pictureScale: Double { didSet { save() } }
   var hud: HUDSettings { didSet { save() } }
+  /// Warn on the lens when the glasses' battery is at or below this (and not charging).
+  var batteryWarnPercent: Int = 20
   /// For a boat with no compass that isn't moving (no heading, no course): the way the bow
   /// points, typed in. Only used while the boat sends neither.
   var useFixedHeading: Bool { didSet { save() } }
@@ -313,6 +315,14 @@ final class AppModel {
     if fixedHeadingActive, f.message == nil { f.headingText += " SET" }   // not from a compass
     f.look = look(at: snap)
     f.boost = hud.daylightBoost && f.look == .day
+    // Glasses running low (and not charging), or getting hot: say so on the lens.
+    if let heat = glasses.heatText, glasses.isConnected {
+      f.glassesWarning = "GLASSES \(heat.uppercased())"
+      f.glassesWarningUrgent = heat != "Warm"
+    } else if let pct = glasses.batteryPercent, pct <= batteryWarnPercent, !glasses.isCharging, glasses.isConnected {
+      f.glassesWarning = "GLASSES \(pct)%"
+      f.glassesWarningUrgent = pct <= 10
+    }
     frame = f
 
     let now = Date()

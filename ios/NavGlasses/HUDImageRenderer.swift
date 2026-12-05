@@ -259,7 +259,12 @@ enum HUDImageRenderer {
     // Top strip: boat heading, gaze bearing, speed.
     text(f.headingText, at: CGPoint(x: 24, y: 20), font: font(28), color: hud)
     text(f.speedText, at: CGPoint(x: W - 24, y: 20), font: font(28), color: hud, align: .right)
-    text(f.gazeText, at: CGPoint(x: W / 2, y: 58), font: font(24, .regular), color: hudDim, align: .center)
+    if let warn = f.glassesWarning {
+      // Low battery or heat takes the gaze bearing's place, amber or red.
+      text(warn, at: CGPoint(x: W / 2, y: 58), font: font(24, .bold), color: f.glassesWarningUrgent ? red : amber, align: .center)
+    } else {
+      text(f.gazeText, at: CGPoint(x: W / 2, y: 58), font: font(24, .regular), color: hudDim, align: .center)
+    }
     if f.stale {
       text("NO DATA", at: CGPoint(x: W / 2, y: 20), font: font(24, .bold), color: amber, align: .center)
     }

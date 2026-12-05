@@ -273,6 +273,10 @@ struct HUDFrame: Equatable, Sendable {
   var look: LensLook = .day
   /// Daylight boost: bigger, bolder text and no dimmed parts, so the lens reads in sunshine.
   var boost = false
+  /// "GLASSES 15%" or "GLASSES HOT" when the glasses need attention; shown in place of the gaze bearing.
+  var glassesWarning: String?
+  /// Red rather than amber (battery 10 % or less, or too hot).
+  var glassesWarningUrgent = false
 
   static let waiting = HUDFrame(message: "Waiting for boat data")
 }

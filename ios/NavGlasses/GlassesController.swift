@@ -43,6 +43,11 @@ final class GlassesController {
   private(set) var deviceName: String?
   private(set) var requiresGlassesAppUpdate = false
   private(set) var simulated = false
+  /// The glasses' battery, 1–100 %, once they report it (0 from the SDK means not known yet).
+  private(set) var batteryPercent: Int?
+  private(set) var isCharging = false
+  /// "Warm", "Hot"… when the glasses report heat; nil when cool or not known.
+  private(set) var heatText: String?
   /// The simulated glasses' own rendering of what we sent (only with simulated glasses).
   private(set) var simulatedPreview: UIView?
 
@@ -120,6 +125,7 @@ final class GlassesController {
         let glasses = try MockDeviceKit.shared.pairGlasses(model: .metaRayBanDisplay)
         glasses.powerOn()
         glasses.don()
+        glasses.setBatteryLevel(64)   // so the battery shows in the simulator too
         mockGlasses = glasses
         simulatedPreview = glasses.services.display.createPreviewView()
         simulated = true
@@ -152,6 +158,13 @@ final class GlassesController {
       }
       let session = try wearables.createSession(deviceSelector: selector)
       self.session = session
+      // Battery, charging and heat: read now, then again whenever the glasses report a change.
+      if let id = selector.activeDevice, let device = wearables.deviceForIdentifier(id) {
+        readDeviceState(device)
+        tokens.append(device.addDeviceStateListener { [weak self] _ in
+          Task { @MainActor in self?.readDeviceState(device) }
+        })
+      }
 
       let states = session.stateStream()
       tasks.append(Task { [weak self] in
@@ -199,6 +212,17 @@ final class GlassesController {
     }
   }
 
+  private func readDeviceState(_ device: Device) {
+    batteryPercent = device.batteryLevel.flatMap { $0 > 0 ? min($0, 100) : nil }
+    isCharging = device.chargingState == .charging
+    switch device.thermalLevel {
+    case .moderate: heatText = "Warm"
+    case .severe: heatText = "Hot"
+    case .critical, .emergency, .shutdown: heatText = "Too hot"
+    default: heatText = nil
+    }
+  }
+
   /// True once `selector` has an active device, or false after `timeout`.
   private static func waitForActiveDevice(_ selector: AutoDeviceSelector, timeout: Duration) async -> Bool {
     if selector.activeDevice != nil { return true }
@@ -235,6 +259,9 @@ final class GlassesController {
     displayReady = false
     sending = false
     deviceName = nil
+    batteryPercent = nil
+    isCharging = false
+    heatText = nil
     motionStatus = "Not started"
     inputsStatus = "Not started"
     if case .failed = phase {} else { phase = .idle }

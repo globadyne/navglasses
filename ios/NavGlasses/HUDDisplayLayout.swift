@@ -41,7 +41,8 @@ enum HUDDisplayLayout {
       FlexBox(direction: .row, crossAlignment: .center) {
         Text(f.headingText, style: .meta)
         FlexBox {}.flexGrow(1)
-        Text(f.stale ? "NO DATA" : f.gazeText, style: .meta, color: .secondary)
+        Text(f.stale ? "NO DATA" : (f.glassesWarning ?? f.gazeText), style: .meta,
+             color: f.glassesWarning != nil && !f.stale ? .primary : .secondary)
         FlexBox {}.flexGrow(1)
         Text(f.speedText, style: .meta)
       }

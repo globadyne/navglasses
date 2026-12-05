@@ -78,12 +78,23 @@ struct ContentView: View {
 
   private var statusCard: some View {
     VStack(alignment: .leading, spacing: 10) {
-      StatusRow(title: "Glasses", value: glassesText, state: glasses.isConnected ? .good : glassesFailed ? .bad : .waiting)
+      StatusRow(title: "Glasses", value: glassesText, state: glassesState)
       StatusRow(title: "Head tracking", value: headText, state: head.headTurnDeg != nil || head.source == .manual ? .good : .waiting)
       StatusRow(title: "Boat data", value: boatText, state: boatState)
     }
     .padding()
     .background(.background.secondary, in: RoundedRectangle(cornerRadius: 12))
+  }
+
+  /// Amber when the battery is low or the glasses are warm, red when nearly flat or too hot.
+  private var glassesState: StatusRow.State {
+    guard glasses.isConnected else { return glassesFailed ? .bad : .waiting }
+    if let h = glasses.heatText { return h == "Warm" ? .waiting : .bad }
+    if let p = glasses.batteryPercent, !glasses.isCharging {
+      if p <= 10 { return .bad }
+      if p <= model.batteryWarnPercent { return .waiting }
+    }
+    return .good
   }
 
   private var glassesFailed: Bool {
@@ -95,7 +106,11 @@ struct ContentView: View {
     switch glasses.phase {
     case .idle: glasses.isRegistered ? "Registered, not connected" : "Not registered with Meta AI"
     case .connecting: "Connecting…"
-    case .connected: (glasses.deviceName ?? "Connected") + (glasses.simulated ? " (simulated)" : "")
+    case .connected:
+      (glasses.deviceName ?? "Connected") + (glasses.simulated ? " (simulated)" : "")
+        + (glasses.batteryPercent.map { " · \($0)%" } ?? "")
+        + (glasses.isCharging ? " charging" : "")
+        + (glasses.heatText.map { " · \($0)" } ?? "")
     case .failed(let reason): reason
     }
   }
